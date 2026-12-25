@@ -57,15 +57,15 @@
     -webkit-font-smoothing: antialiased;
   }
   ::selection { background: var(--ink); color: var(--bg); }
-  .page { max-width: 808px; margin: 0 auto; padding: 44px 24px 40px; }
+  .page { max-width: 808px; margin: 0 auto; padding: 50px 24px 52px; }
   svg { display: block; width: 16px; height: 16px; fill: currentColor; }
 
   /* Header */
-  header { display: grid; grid-template-columns: 1fr; row-gap: 14px; }
+  header { display: grid; grid-template-columns: 1fr; row-gap: 18px; }
   .icon { display: block; width: 78px; height: 78px; margin: -3px; }
   h1 { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -.022em; }
-  .lede { margin-top: 6px; font-size: 17px; line-height: 1.45; letter-spacing: -.008em; color: var(--muted); text-wrap: pretty; }
-  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .lede { margin-top: 8px; font-size: 17px; line-height: 1.45; letter-spacing: -.008em; color: var(--muted); text-wrap: pretty; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
 
   /* Buttons */
   button { font: inherit; color: inherit; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
@@ -74,15 +74,21 @@
     height: 40px; padding: 0 18px; border-radius: 999px;
     background: var(--fill); color: var(--ink);
     font-size: 15px; font-weight: 500; letter-spacing: -.008em; text-align: center; text-decoration: none; white-space: nowrap;
-    transition: background-color .15s, scale .28s cubic-bezier(.3, 1.4, .5, 1);
+    will-change: transform;
+    transition: background-color .15s ease, scale .32s cubic-bezier(.3, 1.4, .5, 1);
   }
   .btn.primary { background: var(--ink); color: var(--bg); }
-  .btn:active, .toggle:active { scale: .96; transition-duration: .15s, .04s; }
+  .btn:active, .toggle:active {
+    scale: .96;
+    transition-duration: .15s, .12s;
+    transition-timing-function: ease, cubic-bezier(.22, 1, .36, 1);
+  }
   @media (hover: hover) {
     .btn:hover { background: var(--fill-hover); }
     .btn.primary:hover { background: var(--primary-hover); }
   }
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+  .btn:focus-visible, .toggle:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--focus); }
 
   /* Icon swap (scale + blur + fade) paired with centered Scritto text morph. */
   .swap { display: grid; place-items: center; flex: none; }
@@ -93,18 +99,22 @@
 
   /* Demo */
   .demo {
-    position: relative; margin: 36px 0 0; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden;
-    background: #23243c; box-shadow: var(--shadow); cursor: pointer;
+    position: relative; margin: 38px 0 0; aspect-ratio: 4 / 3; cursor: pointer;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / .06)) drop-shadow(0 18px 28px rgb(0 0 0 / .20));
   }
+  @media (prefers-color-scheme: dark) {
+    .demo { filter: drop-shadow(0 18px 28px rgb(0 0 0 / .55)); }
+  }
+  .demo-clip { position: relative; width: 100%; height: 100%; border-radius: 20px; overflow: hidden; background: #23243c; }
   .demo video { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .demo::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--hairline); pointer-events: none; }
+  .demo-clip::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--hairline); pointer-events: none; }
   .toggle {
     position: absolute; left: 14px; bottom: 14px; z-index: 1;
     display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%;
     color: #fff; background: rgb(40 40 50 / .42);
     -webkit-backdrop-filter: blur(18px) saturate(1.7); backdrop-filter: blur(18px) saturate(1.7);
     box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22);
-    transition: opacity .2s, scale .28s cubic-bezier(.3, 1.4, .5, 1);
+    transition: opacity .2s ease, scale .32s cubic-bezier(.3, 1.4, .5, 1);
   }
   .toggle svg { width: 18px; height: 18px; }
   .toggle .play, .paused .toggle .pause { display: none; }
@@ -125,18 +135,35 @@
   h2 { font-size: 22px; line-height: 1.2; font-weight: 650; letter-spacing: -.018em; }
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
   .tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 40px; padding: 3px; border-radius: 999px; background: var(--fill); }
-  .tabs::before {
-    content: ""; position: absolute; inset: 3px auto 3px 3px; width: calc(50% - 3px); border-radius: 999px;
-    background: var(--thumb); box-shadow: 0 1px 3px rgb(0 0 0 / .14);
-    transition: translate .32s cubic-bezier(.22, 1, .36, 1);
+  .tabs .thumb {
+    position: absolute; inset: 3px auto 3px 3px; width: calc(50% - 3px); pointer-events: none;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / .14));
+    will-change: transform;
+    transition: translate .34s cubic-bezier(.22, 1, .36, 1), scale .32s cubic-bezier(.3, 1.4, .5, 1);
   }
-  .install[data-tab="manual"] .tabs::before { translate: 100% 0; }
-  .tabs button { position: relative; padding: 0 16px; border-radius: 999px; background: none; font-size: 15px; font-weight: 500; letter-spacing: -.008em; color: var(--muted); white-space: nowrap; transition: color .15s; }
+  .tabs .thumb-bg { display: block; width: 100%; height: 100%; border-radius: 999px; background: var(--thumb); }
+  .install[data-tab="manual"] .tabs .thumb { translate: 100% 0; }
+  .tabs:has(button[aria-selected="true"]:active) .thumb {
+    scale: .95;
+    transition-duration: .34s, .12s;
+    transition-timing-function: cubic-bezier(.22, 1, .36, 1), cubic-bezier(.22, 1, .36, 1);
+  }
+  .tabs button {
+    position: relative; padding: 0 16px; border-radius: 999px; background: none;
+    font-size: 15px; font-weight: 500; letter-spacing: -.008em; color: var(--muted); white-space: nowrap;
+    will-change: transform;
+    transition: color .15s ease, scale .32s cubic-bezier(.3, 1.4, .5, 1);
+  }
+  .tabs button:active {
+    scale: .95;
+    transition-duration: .15s, .12s;
+    transition-timing-function: ease, cubic-bezier(.22, 1, .36, 1);
+  }
   .tabs [aria-selected="true"] { color: var(--ink); }
-  .tabs button:focus-visible { outline-offset: 0; }
+  .tabs button:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--focus); }
 
   /* Panels share one grid cell, so switching tabs never moves the page. */
-  .panels { display: grid; margin-top: 12px; padding: 20px 22px; border-radius: 16px; background: var(--box); }
+  .panels { display: grid; margin-top: 12px; padding: 20px 22px; border-radius: 20px; background: var(--box); }
   .panel { grid-area: 1 / 1; min-width: 0; scroll-margin-top: 140px; transition: opacity .2s; }
   .panel[inert] { opacity: 0; visibility: hidden; }
   .panel:focus-visible { outline-offset: 8px; border-radius: 6px; }
@@ -153,14 +180,10 @@
 
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  /* Continuous corners where the browser supports them. */
-  @supports (corner-shape: squircle) {
-    .demo, .demo::after, .panels { corner-shape: squircle; border-radius: 28px; }
-  }
-
   @media (max-width: 600px) {
-    .page { padding: 32px 20px 32px; }
-    .demo { margin-top: 28px; }
+    .page { padding: 38px 20px 38px; }
+    header { row-gap: 16px; }
+    .demo { margin-top: 32px; }
     .features { grid-template-columns: 1fr; gap: 16px; margin-top: 40px; }
     .features > div { display: block; }
     .install { margin-top: 48px; }
@@ -208,11 +231,13 @@
 
   <main>
     <figure class="demo">
-      <video src="demo.mp4" poster="demo-poster.jpg" width="1360" height="1020" autoplay muted loop playsinline aria-label="Screenshots stacking in the corner of a Mac desktop, opening into a shelf, and being tossed into the Trash"></video>
-      <button class="toggle" type="button" aria-label="Pause video">
-        <svg class="pause" viewBox="0 0 256 256" aria-hidden="true"><path d="M216,48V208a16,16,0,0,1-16,16H160a16,16,0,0,1-16-16V48a16,16,0,0,1,16-16h40A16,16,0,0,1,216,48ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Z"/></svg>
-        <svg class="play" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z"/></svg>
-      </button>
+      <div class="demo-clip">
+        <video src="demo.mp4" poster="demo-poster.jpg" width="1360" height="1020" autoplay muted loop playsinline aria-label="Screenshots stacking in the corner of a Mac desktop, opening into a shelf, and being tossed into the Trash"></video>
+        <button class="toggle" type="button" aria-label="Pause video">
+          <svg class="pause" viewBox="0 0 256 256" aria-hidden="true"><path d="M216,48V208a16,16,0,0,1-16,16H160a16,16,0,0,1-16-16V48a16,16,0,0,1,16-16h40A16,16,0,0,1,216,48ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Z"/></svg>
+          <svg class="play" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z"/></svg>
+        </button>
+      </div>
     </figure>
 
     <dl class="features">
@@ -227,6 +252,7 @@
       <h2 id="install-title">Install</h2>
       <div class="bar">
         <div class="tabs" role="tablist" aria-labelledby="install-title">
+          <span class="thumb" aria-hidden="true"><span class="thumb-bg"></span></span>
           <button type="button" role="tab" id="tab-agent" aria-controls="agent" aria-selected="true">Coding Agent</button>
           <button type="button" role="tab" id="tab-manual" aria-controls="manual" aria-selected="false" tabindex="-1">Manual</button>
         </div>
@@ -277,8 +303,22 @@ killall SystemUIServer
 
 <script type="module">
   import './scritto.js';
+  import { APPLE_SMOOTHING, generateClipPath, observeResize } from './lisse.js';
 
   const $ = (s) => document.querySelector(s);
+
+  // Lisse continuous corners on both cards and pills (buttons, segmented control, thumb).
+  const bindLisse = (selector, radius) => {
+    const opts = { radius, smoothing: APPLE_SMOOTHING };
+    for (const el of document.querySelectorAll(selector)) {
+      observeResize(el, (size) => {
+        if (!size || size.width <= 0 || size.height <= 0) return;
+        el.style.clipPath = generateClipPath(size.width, size.height, opts);
+      });
+    }
+  };
+  bindLisse('.demo-clip, .panels', 20);
+  bindLisse('.btn, .tabs, .tabs .thumb-bg, .toggle', 999);
 
   // Install tabs. The hash keeps #manual shareable.
   const install = $('.install');
