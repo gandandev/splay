@@ -1,188 +1,81 @@
 {
   "fill" : {
-    "solid" : "display-p3:0.96000,0.96500,0.97500,1.00000"
+    "solid" : "display-p3:0.98,0.98,0.99,1.0"
   },
   "groups" : [
     {
       "layers" : [
         {
-          "fill-specializations" : [
-            {
-              "value" : {
-                "solid" : "display-p3:0.46000,0.47000,0.49500,1.00000"
-              }
-            },
-            {
-              "appearance" : "dark",
-              "value" : {
-                "solid" : "display-p3:0.62000,0.64000,0.68000,1.00000"
-              }
-            }
+          "glass" : false,
+          "image-name-specializations" : [
+            { "value" : "symbols-light.png" },
+            { "appearance" : "dark", "value" : "symbols-dark.png" }
           ],
-          "glass" : true,
-          "image-name" : "viewfinder.svg",
-          "name" : "Screenshot Brackets",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [0, 0]
-          }
-        }
-      ],
-      "name" : "Viewfinder",
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.30
-      },
-      "specular" : true,
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.22
-      }
-    },
-    {
-      "layers" : [
-        {
-          "fill-specializations" : [
-            {
-              "value" : {
-                "linear-gradient" : [
-                  "display-p3:0.99500,0.99800,1.00000,1.00000",
-                  "display-p3:0.89000,0.93500,0.99500,1.00000"
-                ]
-              }
-            },
-            {
-              "appearance" : "dark",
-              "value" : {
-                "linear-gradient" : [
-                  "display-p3:0.88000,0.92500,0.99500,1.00000",
-                  "display-p3:0.68000,0.77000,0.93000,1.00000"
-                ]
-              }
-            }
-          ],
-          "glass" : true,
-          "image-name" : "card-front.svg",
-          "name" : "Front Card",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [0, 0]
-          }
-        }
-      ],
-      "name" : "Front Card",
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.44
-      },
-      "specular" : true,
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.46
-      }
-    },
-    {
-      "layers" : [
-        {
-          "fill-specializations" : [
-            {
-              "value" : {
-                "linear-gradient" : [
-                  "display-p3:0.20000,0.74000,1.00000,1.00000",
-                  "display-p3:0.08000,0.42000,0.98000,1.00000"
-                ]
-              }
-            },
-            {
-              "appearance" : "dark",
-              "value" : {
-                "linear-gradient" : [
-                  "display-p3:0.22000,0.76000,1.00000,1.00000",
-                  "display-p3:0.10000,0.44000,0.98000,1.00000"
-                ]
-              }
-            }
-          ],
-          "glass" : true,
-          "image-name" : "card-mid.svg",
-          "name" : "Middle Card",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [0, 0]
-          }
+          "name" : "Action Symbols",
+          "position" : { "scale" : 1, "translation-in-points" : [0, 0] }
         },
         {
           "fill-specializations" : [
-            {
-              "value" : {
-                "linear-gradient" : [
-                  "display-p3:1.00000,0.56000,0.42000,1.00000",
-                  "display-p3:0.96000,0.30000,0.48000,1.00000"
-                ]
-              }
-            },
-            {
-              "appearance" : "dark",
-              "value" : {
-                "linear-gradient" : [
-                  "display-p3:1.00000,0.52000,0.38000,1.00000",
-                  "display-p3:0.92000,0.28000,0.46000,1.00000"
-                ]
-              }
-            }
+            { "value" : { "solid" : "display-p3:0.96,0.97,0.99,1.0" } },
+            { "appearance" : "dark", "value" : { "solid" : "display-p3:0.32,0.34,0.38,1.0" } }
           ],
           "glass" : true,
-          "image-name" : "card-back.svg",
-          "name" : "Back Card",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [0, 0]
-          }
+          "image-name" : "action-orbs.svg",
+          "name" : "Action Orbs",
+          "position" : { "scale" : 1, "translation-in-points" : [0, 0] }
         }
       ],
-      "name" : "Fanned Cards",
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.38
-      },
+      "name" : "Action Bar",
+      "shadow" : { "kind" : "neutral", "opacity" : 0.28 },
       "specular" : true,
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.30
-      }
+      "translucency" : { "enabled" : true, "value" : 0.42 }
+    },
+    {
+      "layers" : [
+        {
+          "glass" : true,
+          "image-name-specializations" : [
+            { "value" : "front-light.png" },
+            { "appearance" : "dark", "value" : "front-dark.png" }
+          ],
+          "name" : "Front Shot",
+          "position" : { "scale" : 1, "translation-in-points" : [0, 0] }
+        }
+      ],
+      "name" : "Front Card",
+      "shadow" : { "kind" : "neutral", "opacity" : 0.35 },
+      "specular" : true,
+      "translucency" : { "enabled" : false, "value" : 0 }
+    },
+    {
+      "layers" : [
+        {
+          "glass" : false,
+          "image-name" : "deck-back.png",
+          "name" : "Back Cards",
+          "position" : { "scale" : 1, "translation-in-points" : [0, 0] }
+        }
+      ],
+      "name" : "Back Deck",
+      "shadow" : { "kind" : "none", "opacity" : 0 },
+      "translucency" : { "enabled" : false, "value" : 0 }
     },
     {
       "layers" : [
         {
           "glass" : false,
           "image-name-specializations" : [
-            {
-              "value" : "bg-light.png"
-            },
-            {
-              "appearance" : "dark",
-              "value" : "bg-dark.png"
-            }
+            { "value" : "bg-light.png" },
+            { "appearance" : "dark", "value" : "bg-dark.png" }
           ],
           "name" : "Backdrop",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [0, 0]
-          }
+          "position" : { "scale" : 1, "translation-in-points" : [0, 0] }
         }
       ],
       "name" : "Background",
-      "shadow" : {
-        "kind" : "none",
-        "opacity" : 0
-      },
-      "translucency" : {
-        "enabled" : false,
-        "value" : 0
-      }
+      "shadow" : { "kind" : "none", "opacity" : 0 },
+      "translucency" : { "enabled" : false, "value" : 0 }
     }
   ],
-  "supported-platforms" : {
-    "squares" : ["macOS"]
-  }
+  "supported-platforms" : { "squares" : ["macOS"] }
 }
