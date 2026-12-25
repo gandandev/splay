@@ -868,6 +868,7 @@ final class StackController {
             }
         }
         guard !trashed.isEmpty else { return }
+        TrashBin.Sound.play()
         remove(trashed, style: .toss)
     }
 

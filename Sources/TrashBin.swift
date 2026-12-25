@@ -1,9 +1,33 @@
 import AppKit
+import AudioToolbox
 
 /// The Trash from the Dock. It comes up from below the screen when something is
 /// thrown away, catches it and goes back down.
 final class TrashBin {
     static let side: CGFloat = 74
+
+    /// The system's own sound for moving a file to the Trash.
+    enum Sound {
+        private static let id: SystemSoundID = {
+            let paths = [
+                "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/dock/drag to trash.aif",
+                "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/finder/move to trash.aif",
+            ]
+            for path in paths {
+                guard FileManager.default.fileExists(atPath: path) else { continue }
+                var soundID: SystemSoundID = 0
+                if AudioServicesCreateSystemSoundID(URL(filePath: path) as CFURL, &soundID) == kAudioServicesNoError {
+                    return soundID
+                }
+            }
+            return 0
+        }()
+
+        static func play() {
+            guard id != 0 else { return }
+            AudioServicesPlaySystemSound(id)
+        }
+    }
 
     /// Places on the icon, as a share of its size from the top left.
     enum Icon {
