@@ -70,10 +70,10 @@
   /* Buttons */
   button { font: inherit; color: inherit; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
   .btn {
-    display: inline-flex; align-items: center; gap: 7px;
-    height: 40px; padding: 0 18px 0 15px; border-radius: 999px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    height: 40px; padding: 0 18px; border-radius: 999px;
     background: var(--fill); color: var(--ink);
-    font-size: 15px; font-weight: 500; letter-spacing: -.008em; text-decoration: none; white-space: nowrap;
+    font-size: 15px; font-weight: 500; letter-spacing: -.008em; text-align: center; text-decoration: none; white-space: nowrap;
     transition: background-color .15s, scale .28s cubic-bezier(.3, 1.4, .5, 1);
   }
   .btn.primary { background: var(--ink); color: var(--bg); }
@@ -84,13 +84,12 @@
   }
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 
-  /* Both states share one grid cell, so the button never changes width. */
-  .swap { display: grid; text-align: left; }
-  .swap > * { grid-area: 1 / 1; transition: opacity .2s, scale .3s cubic-bezier(.3, 1.5, .5, 1), filter .2s; }
-  .swap > .on, [data-state] .swap > .off { opacity: 0; filter: blur(3px); }
-  [data-state] .swap > .on { opacity: 1; filter: none; }
-  svg.on, [data-state] svg.off { scale: .3; }
-  [data-state] svg.on { scale: 1; }
+  /* Icon swap (scale + blur + fade) paired with centered Scritto text morph. */
+  .swap { display: grid; place-items: center; flex: none; }
+  .swap > * { grid-area: 1 / 1; transition: opacity .28s cubic-bezier(.22, 1, .36, 1), scale .36s cubic-bezier(.22, 1, .36, 1), filter .28s cubic-bezier(.22, 1, .36, 1); }
+  .swap > .on, [data-state] .swap > .off { opacity: 0; filter: blur(3px); scale: .45; }
+  [data-state] .swap > .on { opacity: 1; filter: blur(0); scale: 1; }
+  .btn .label { display: inline-block; text-align: center; }
 
   /* Demo */
   .demo {
@@ -172,8 +171,8 @@
     .bar { gap: 10px; }
     .tabs { flex: 1; }
     .tabs button { padding: 0 6px; font-size: 14px; }
-    .bar .btn { width: 44px; padding: 0; justify-content: center; flex: none; }
-    .bar .btn .swap + .swap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .bar .btn { width: 44px; min-width: 44px !important; padding: 0; justify-content: center; flex: none; }
+    .bar .btn .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .panel[inert] { display: none; }
     footer { flex-direction: column; margin-top: 40px; }
   }
@@ -198,7 +197,7 @@
             <svg class="off" viewBox="0 0 256 256"><path d="M216,28H88A12,12,0,0,0,76,40V76H40A12,12,0,0,0,28,88V216a12,12,0,0,0,12,12H168a12,12,0,0,0,12-12V180h36a12,12,0,0,0,12-12V40A12,12,0,0,0,216,28ZM156,204H52V100H156Zm48-48H180V88a12,12,0,0,0-12-12H100V52H204Z"/></svg>
             <svg class="on" viewBox="0 0 256 256"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></svg>
           </span>
-          <span class="swap"><span class="off">Copy install prompt</span><span class="on" aria-hidden="true">Copied</span></span>
+          <scritto-text class="label" data-off="Copy install prompt" data-on="Copied">Copy install prompt</scritto-text>
         </button>
         <a class="btn" href="https://github.com/gandandev/splay">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
@@ -237,7 +236,7 @@
             <svg class="off" viewBox="0 0 256 256"><path d="M216,28H88A12,12,0,0,0,76,40V76H40A12,12,0,0,0,28,88V216a12,12,0,0,0,12,12H168a12,12,0,0,0,12-12V180h36a12,12,0,0,0,12-12V40A12,12,0,0,0,216,28ZM156,204H52V100H156Zm48-48H180V88a12,12,0,0,0-12-12H100V52H204Z"/></svg>
             <svg class="on" viewBox="0 0 256 256"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></svg>
           </span>
-          <span class="swap"><span class="off">Copy</span><span class="on" aria-hidden="true">Copied</span></span>
+          <scritto-text class="label" data-off="Copy" data-on="Copied">Copy</scritto-text>
         </button>
       </div>
 
@@ -277,7 +276,9 @@ killall SystemUIServer
 </div>
 <div class="sr" role="status"></div>
 
-<script>
+<script type="module">
+  import './scritto.js';
+
   const $ = (s) => document.querySelector(s);
 
   // Install tabs. The hash keeps #manual shareable.
@@ -311,9 +312,27 @@ killall SystemUIServer
   addEventListener('hashchange', tabFromHash);
   tabFromHash();
 
-  // Copy buttons. If the clipboard is blocked, select the text instead.
+  // Copy buttons with Scritto text morphing (centered, scale + blur + fade).
   const status = $('[role=status]');
   for (const button of document.querySelectorAll('[data-copy]')) {
+    const label = button.querySelector('scritto-text');
+    if (label) {
+      label.textContent = '';
+      label.setOptions({
+        bounce: true,
+        edgeFade: 'auto',
+        transition: { duration: 480 }
+      });
+      // Lock button min-width to the wider of off/on labels so sibling buttons never shift,
+      // while the shorter label stays dead-center inside the pill.
+      label.value = label.dataset.on;
+      const onW = button.getBoundingClientRect().width;
+      label.value = label.dataset.off;
+      const offW = button.getBoundingClientRect().width;
+      const maxW = Math.ceil(Math.max(onW, offW));
+      if (maxW > 0) button.style.minWidth = `${maxW}px`;
+    }
+
     let timer;
     button.addEventListener('click', async () => {
       const name = button.dataset.copy === 'current' ? install.dataset.tab : button.dataset.copy;
@@ -328,10 +347,12 @@ killall SystemUIServer
         return;
       }
       button.dataset.state = 'copied';
+      label?.update(label.dataset.on);
       status.textContent = 'Copied';
       clearTimeout(timer);
       timer = setTimeout(() => {
         delete button.dataset.state;
+        label?.update(label.dataset.off);
         status.textContent = '';
       }, 1800);
     });
