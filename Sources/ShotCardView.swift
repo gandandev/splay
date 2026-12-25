@@ -1,260 +1,215 @@
 import AppKit
 
-/// A single screenshot card that supports smooth drag-out (single or multi-file),
-/// hover action buttons (Copy, Open, Trash), click/double-click, and right-click context menu.
-final class ShotCardView: NSView, NSDraggingSource {
-    let item: ShotItem
-    var dragURLsProvider: (() -> [URL])?
-    var onCopy: ((ShotItem) -> Void)?
-    var onOpen: ((ShotItem) -> Void)?
-    var onTrash: ((ShotItem) -> Void)?
+struct DragEntry {
+    let url: URL
+    let image: NSImage
+    /// In window coordinates.
+    let frame: CGRect
+}
+
+/// Press, click, drag and right-click for anything that carries files.
+/// Dragging right slides the stack away. Dragging anywhere else takes the files along.
+class DragHandleView: NSView, NSDraggingSource {
+    var onPress: ((Bool) -> Void)?
     var onClick: (() -> Void)?
-    var onDragStateChanged: ((Bool) -> Void)?
+    var onSlide: ((SlideUpdate) -> Void)?
+    var onDragStart: (() -> Void)?
+    var onDragEnd: ((NSDragOperation) -> Void)?
+    var dragEntries: (() -> [DragEntry])?
+    var contextMenu: ((NSEvent) -> Void)?
 
-    private let thumbLayerView = NSView()
-    private let videoBadge = NSImageView()
-    private let actionBar = NSVisualEffectView()
-    private let copyButton = NSButton()
-    private let openButton = NSButton()
-    private let trashButton = NSButton()
-    private var trackingAreaRef: NSTrackingArea?
-    private var mouseDownPoint: NSPoint?
-    private var didStartDrag = false
+    /// In screen coordinates, because the window can change size during a press.
+    private var pressOrigin: CGPoint?
+    private var slideOrigin: CGFloat?
+    private var pushPastEdge: CGFloat = 0
+    private var slideSpeed = VelocityTracker()
 
-    init(item: ShotItem, frame: NSRect = .zero) {
-        self.item = item
-        super.init(frame: frame)
-        wantsLayer = true
-        setupUI()
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    private func setupUI() {
-        layer?.cornerRadius = 11
-        layer?.masksToBounds = true
-        layer?.backgroundColor = NSColor(calibratedWhite: 0.11, alpha: 0.96).cgColor
-        layer?.borderWidth = 1.0
-        layer?.borderColor = NSColor.white.withAlphaComponent(0.20).cgColor
-
-        thumbLayerView.wantsLayer = true
-        thumbLayerView.layer?.contentsGravity = .resizeAspectFill
-        thumbLayerView.layer?.masksToBounds = true
-        thumbLayerView.layer?.contents = item.thumbnail
-        thumbLayerView.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(thumbLayerView)
-
-        NSLayoutConstraint.activate([
-            thumbLayerView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            thumbLayerView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            thumbLayerView.topAnchor.constraint(equalTo: topAnchor),
-            thumbLayerView.bottomAnchor.constraint(equalTo: bottomAnchor)
-        ])
-
-        if item.isVideo {
-            if let sym = NSImage(systemSymbolName: "play.circle.fill", accessibilityDescription: "Video") {
-                videoBadge.image = sym
-                videoBadge.contentTintColor = .white
-                videoBadge.translatesAutoresizingMaskIntoConstraints = false
-                addSubview(videoBadge)
-                NSLayoutConstraint.activate([
-                    videoBadge.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
-                    videoBadge.topAnchor.constraint(equalTo: topAnchor, constant: 8),
-                    videoBadge.widthAnchor.constraint(equalToConstant: 20),
-                    videoBadge.heightAnchor.constraint(equalToConstant: 20)
-                ])
-            }
-        }
-
-        // Hover action bar at bottom of card
-        actionBar.material = .hudWindow
-        actionBar.blendingMode = .withinWindow
-        actionBar.state = .active
-        actionBar.wantsLayer = true
-        actionBar.layer?.cornerRadius = 8
-        actionBar.layer?.masksToBounds = true
-        actionBar.alphaValue = 0
-        actionBar.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(actionBar)
-
-        configureIconButton(copyButton, symbol: "doc.on.doc", tooltip: "Copy image", action: #selector(handleCopy))
-        configureIconButton(openButton, symbol: "arrow.up.right.square", tooltip: "Open in Preview", action: #selector(handleOpen))
-        configureIconButton(trashButton, symbol: "trash", tooltip: "Move to Trash", action: #selector(handleTrash), tint: NSColor(calibratedRed: 1.0, green: 0.48, blue: 0.48, alpha: 1.0))
-
-        let stack = NSStackView(views: [copyButton, openButton, trashButton])
-        stack.orientation = .horizontal
-        stack.spacing = 6
-        stack.edgeInsets = NSEdgeInsets(top: 3, left: 6, bottom: 3, right: 6)
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        actionBar.addSubview(stack)
-
-        NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: actionBar.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: actionBar.trailingAnchor),
-            stack.topAnchor.constraint(equalTo: actionBar.topAnchor),
-            stack.bottomAnchor.constraint(equalTo: actionBar.bottomAnchor),
-
-            actionBar.centerXAnchor.constraint(equalTo: centerXAnchor),
-            actionBar.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -7),
-            actionBar.heightAnchor.constraint(equalToConstant: 24)
-        ])
-    }
-
-    private func configureIconButton(_ btn: NSButton, symbol: String, tooltip: String, action: Selector, tint: NSColor = .white) {
-        btn.isBordered = false
-        btn.bezelStyle = .regularSquare
-        btn.image = NSImage(systemSymbolName: symbol, accessibilityDescription: tooltip)
-        btn.contentTintColor = tint
-        btn.imageScaling = .scaleProportionallyDown
-        btn.toolTip = tooltip
-        btn.target = self
-        btn.action = action
-        btn.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            btn.widthAnchor.constraint(equalToConstant: 20),
-            btn.heightAnchor.constraint(equalToConstant: 18)
-        ])
-    }
-
-    func flashCopied() {
-        copyButton.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: "Copied")
-        copyButton.contentTintColor = NSColor.systemGreen
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in
-            self?.copyButton.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: "Copy image")
-            self?.copyButton.contentTintColor = .white
-        }
-    }
-
-    @objc private func handleCopy() {
-        onCopy?(item)
-        flashCopied()
-    }
-
-    @objc private func handleOpen() {
-        onOpen?(item)
-    }
-
-    @objc private func handleTrash() {
-        onTrash?(item)
-    }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let existing = trackingAreaRef {
-            removeTrackingArea(existing)
-        }
-        let area = NSTrackingArea(
-            rect: bounds,
-            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-            owner: self,
-            userInfo: nil
-        )
-        addTrackingArea(area)
-        trackingAreaRef = area
-    }
-
-    override func mouseEntered(with event: NSEvent) {
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.14
-            actionBar.animator().alphaValue = 1.0
-        }
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.16
-            actionBar.animator().alphaValue = 0.0
-        }
-    }
+    override var mouseDownCanMoveWindow: Bool { false }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func mouseDown(with event: NSEvent) {
-        mouseDownPoint = convert(event.locationInWindow, from: nil)
-        didStartDrag = false
+        // Control-click opens the menu, as everywhere else.
+        if event.modifierFlags.contains(.control) {
+            contextMenu?(event)
+            return
+        }
+        pressOrigin = screenPoint(of: event)
+        onPress?(true)
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard !didStartDrag, let start = mouseDownPoint else { return }
-        let cur = convert(event.locationInWindow, from: nil)
-        if hypot(cur.x - start.x, cur.y - start.y) < 4 { return }
-
-        let urls = (dragURLsProvider?() ?? [item.url]).filter { FileManager.default.fileExists(atPath: $0.path) }
-        guard !urls.isEmpty else { return }
-        didStartDrag = true
-
-        let dragItems: [NSDraggingItem] = urls.enumerated().map { idx, url in
-            let draggingItem = NSDraggingItem(pasteboardWriter: url as NSURL)
-            let offset = CGFloat(min(idx, 3)) * 5.0
-            let previewFrame = NSRect(
-                x: offset,
-                y: offset,
-                width: min(bounds.width, 150),
-                height: min(bounds.height, 104)
-            )
-            let thumb = (idx == 0) ? item.thumbnail : (ShotItem.loadThumbnail(for: url, isVideo: false) ?? item.thumbnail)
-            draggingItem.setDraggingFrame(previewFrame, contents: thumb)
-            return draggingItem
+        if let slideOrigin {
+            // The stack lives by the screen edge, where the pointer stops but the hand keeps going.
+            if event.deltaX > 0, isAtRightEdge(event) { pushPastEdge += event.deltaX }
+            let x = screenPoint(of: event).x - slideOrigin + pushPastEdge
+            slideSpeed.add(x, at: event.timestamp)
+            onSlide?(.moved(x))
+            return
         }
+        guard let origin = pressOrigin else { return }
+        let point = screenPoint(of: event)
+        let travel = CGVector(dx: point.x - origin.x, dy: point.y - origin.y)
+        guard hypot(travel.dx, travel.dy) >= 7.5 else { return }
+        pressOrigin = nil
+        onPress?(false)
 
-        onDragStateChanged?(true)
-        let session = beginDraggingSession(with: dragItems, event: event, source: self)
-        session.draggingFormation = .pile
+        if travel.dx > abs(travel.dy) * 1.15 {
+            // Counts from here, so the stack does not jump to catch up.
+            slideOrigin = screenPoint(of: event).x
+            pushPastEdge = 0
+            slideSpeed = VelocityTracker()
+            slideSpeed.add(0, at: event.timestamp)
+            onSlide?(.moved(0))
+        } else {
+            carryFiles(with: event, travel: travel)
+        }
+    }
+
+    private func carryFiles(with event: NSEvent, travel: CGVector) {
+        let entries = dragEntries?() ?? []
+        guard !entries.isEmpty else { return }
+        let items = entries.map { entry in
+            let item = NSDraggingItem(pasteboardWriter: entry.url as NSURL)
+            // Already where the pointer has taken it, so it stays under the same spot.
+            let frame = entry.frame.offsetBy(dx: travel.dx, dy: travel.dy)
+            item.setDraggingFrame(convert(frame, from: nil), contents: entry.image)
+            return item
+        }
+        let session = beginDraggingSession(with: items, event: event, source: self)
+        session.draggingFormation = items.count > 1 ? .pile : .none
+        session.animatesToStartingPositionsOnCancelOrFail = true
+        // Comes last: it can resize the window, and the event above uses window coordinates.
+        onDragStart?()
     }
 
     override func mouseUp(with event: NSEvent) {
-        defer {
-            mouseDownPoint = nil
-            didStartDrag = false
+        if let slideOrigin {
+            self.slideOrigin = nil
+            let x = screenPoint(of: event).x - slideOrigin + pushPastEdge
+            slideSpeed.add(x, at: event.timestamp)
+            onSlide?(.ended(translation: x, velocity: slideSpeed.velocity))
+            return
         }
-        guard !didStartDrag else { return }
-        if event.clickCount == 2 {
-            onOpen?(item)
-        } else if event.clickCount == 1 {
-            onClick?()
+        guard pressOrigin != nil else { return }
+        pressOrigin = nil
+        onPress?(false)
+        if bounds.contains(convert(event.locationInWindow, from: nil)) { onClick?() }
+    }
+
+    /// True only where the pointer can go no further, not where another display begins.
+    private func isAtRightEdge(_ event: NSEvent) -> Bool {
+        let point = screenPoint(of: event)
+        let beyond = CGPoint(x: point.x + 2, y: point.y)
+        return !NSScreen.screens.contains { NSMouseInRect(beyond, $0.frame, false) }
+    }
+
+    private func screenPoint(of event: NSEvent) -> CGPoint {
+        window?.convertPoint(toScreen: event.locationInWindow) ?? event.locationInWindow
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        contextMenu?(event)
+    }
+
+    func draggingSession(
+        _ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext
+    ) -> NSDragOperation {
+        context == .outsideApplication ? [.copy, .move, .link] : .copy
+    }
+
+    func draggingSession(
+        _ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation
+    ) {
+        onDragEnd?(operation)
+    }
+}
+
+/// One screenshot. The picture is the whole card.
+final class ShotCardView: DragHandleView, PoseRendering {
+    let item: ShotItem
+
+    private let plate = CALayer()
+    private let shade = CALayer()
+    private let picture = CALayer()
+    private let playBadge = NSImageView()
+
+    init(item: ShotItem) {
+        self.item = item
+        super.init(frame: .zero)
+        wantsLayer = true
+
+        shade.shadowColor = .black
+        shade.shadowRadius = 8
+        shade.shadowOffset = CGSize(width: 0, height: -2)
+
+        picture.contents = item.thumbnail
+        picture.contentsGravity = .resizeAspectFill
+        picture.minificationFilter = .trilinear
+        picture.cornerRadius = Metrics.cardRadius
+        picture.cornerCurve = .continuous
+        picture.masksToBounds = true
+        picture.borderWidth = 0.5
+        picture.allowsEdgeAntialiasing = true
+
+        plate.addSublayer(shade)
+        plate.addSublayer(picture)
+        layer?.addSublayer(plate)
+
+        if item.isVideo {
+            playBadge.image = NSImage(systemSymbolName: "play.circle.fill", accessibilityDescription: nil)
+            playBadge.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 28, weight: .regular)
+                .applying(.init(paletteColors: [.white, .black.withAlphaComponent(0.45)]))
+            addSubview(playBadge)
+        }
+        resolveColors()
+
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel(item.name)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// The badge is part of the picture, not a target of its own.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        super.hitTest(point) == nil ? nil : self
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        onClick?()
+        return true
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        resolveColors()
+    }
+
+    private func resolveColors() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            picture.borderColor = NSColor.separatorColor.cgColor
         }
     }
 
-    override func menu(for event: NSEvent) -> NSMenu? {
-        let menu = NSMenu()
-        let copyItem = NSMenuItem(title: "Copy Image", action: #selector(handleCopy), keyEquivalent: "")
-        copyItem.target = self
-        menu.addItem(copyItem)
+    func render(tilt: CGFloat, lift: CGFloat) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        plate.transform = CATransform3DIdentity
+        plate.frame = bounds
+        picture.frame = plate.bounds
+        shade.frame = plate.bounds
+        shade.shadowPath = NSBezierPath(
+            roundedRect: plate.bounds, xRadius: Metrics.cardRadius, yRadius: Metrics.cardRadius
+        ).cgPath
+        shade.shadowOpacity = Float(0.2 * min(1, max(0, lift)))
+        plate.transform = CATransform3DMakeRotation(tilt, 0, 0, 1)
+        CATransaction.commit()
 
-        let openItem = NSMenuItem(title: "Open in Preview", action: #selector(handleOpen), keyEquivalent: "")
-        openItem.target = self
-        menu.addItem(openItem)
-
-        let revealItem = NSMenuItem(title: "Reveal in Finder", action: #selector(handleReveal), keyEquivalent: "")
-        revealItem.target = self
-        menu.addItem(revealItem)
-
-        menu.addItem(.separator())
-
-        let trashItem = NSMenuItem(title: "Move to Trash", action: #selector(handleTrash), keyEquivalent: "")
-        trashItem.target = self
-        menu.addItem(trashItem)
-        return menu
-    }
-
-    @objc private func handleReveal() {
-        NSWorkspace.shared.activateFileViewerSelecting([item.url])
-    }
-
-    // MARK: - NSDraggingSource
-
-    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
-        switch context {
-        case .outsideApplication:
-            return [.copy, .move, .link]
-        case .withinApplication:
-            return [.copy]
-        @unknown default:
-            return [.copy]
-        }
-    }
-
-    func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
-        onDragStateChanged?(false)
+        let badge = playBadge.intrinsicContentSize
+        playBadge.frame = CGRect(
+            x: bounds.midX - badge.width / 2, y: bounds.midY - badge.height / 2,
+            width: badge.width, height: badge.height
+        )
     }
 }

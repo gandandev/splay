@@ -1,0 +1,81 @@
+# Changelog
+
+## 2.8
+
+- Renamed the app from ShotStack to Splay.
+- The Trash now rises smoothly directly beneath the shot (no overshoot) from below the bottom edge of the screen, stops above the Dock, and drops back down when it is done.
+- Hovering the Trash action button peeks the Mac Trash icon up slightly from the bottom edge of the screen before you click.
+- Trashed shots leave with a quicker flick and tumble end over end, showing both the picture and the white back.
+- The Trash dips down cleanly once each time a shot lands in it without oscillating. Shots in a pile are spaced out, so each one gets its own catch dip.
+
+## 2.7
+
+- Move to Trash now tosses the crumpled shot into the screen. It gets smaller as it flies away and lands in the Mac's own Trash.
+- The Trash pops up to the left of the stack, gives a little when it catches a shot, then leaves. The paper stays visible through its frosted front.
+- A pile goes in one shot after another.
+- Paper no longer falls past the Dock.
+
+## 2.6
+
+- Crumpled shots now end up at a steady size, a little over half of the original, whatever their shape. Corners tuck in, so nothing sticks out, and the picture stays readable.
+- The crumple starts gently instead of buckling at once.
+- White paper keeps soft, light shadows. Dark shots get a slight gloss and no longer show white cracks.
+- Folded corners no longer have a thin dark line around them.
+- A single shot falls straight down or a little to the left, away from the edge of the screen.
+
+## 2.5
+
+- Move to Trash now crumples the shot like real paper: it buckles into creases, corners curl to show the white back, and every toss is different. A pile fans out as it falls.
+- Trashed paper falls past the Dock and off the real bottom of the screen. It used to be cut off above the Dock.
+- A new shot no longer cuts off paper that is still falling.
+- Removed all haptic feedback.
+
+## 2.4
+
+- Dragging right with the mouse now slides the stack away, like a two-finger swipe. The files stay where they are. Dragging in any other direction still takes them into other apps.
+- The stack leaves along a slight arc, leaning a little, whether you drag it, swipe it or let it time out.
+- Pulling left slows down smoothly, and letting go there springs the stack back.
+- Dropping dragged shots onto another app now clears them from the stack automatically (fading out cleanly while keeping Show Last Stack available).
+- Fixed icon jitter when the hover action pill or count chip scales in by using GPU layer scaling instead of per-frame subview resizing.
+- Upgraded the hover actions to three individual Liquid Glass buttons (`NSGlassEffectContainerView`) with crisp scale-down press feedback and a faster, bouncier pop-in spring.
+- Copy and Show in Finder now shrink the acted-on shot(s) smoothly to scale 0; Move to Trash folds and crumples the screenshot naturally along 3D paper creases before tossing it upward and off the bottom edge.
+- Fixed the outline countdown rewinding from the previous progress before starting on a new screenshot, and added distinct post-click haptic confirmation for Copy, Finder and Trash.
+- Removed the menu bar status icon so ShotStack runs silently in the background.
+
+## 2.3
+
+- Hovering a shot or pile now shows Copy, Show in Finder and Move to Trash above it, so the picture stays clear. On a pile they act on every shot, on the shelf only on the shot under the pointer.
+- Removed the drop dock. The stack stays in place while you drag.
+
+## 2.2
+
+- Dragging shots now raises the stack and opens a dock under it. Drop on it to copy, show in Finder or move to Trash. It takes whatever you are dragging: one shot or the whole pile.
+- Copying shows a checkmark and keeps the stack open. Showing in Finder closes the stack.
+- Removed the buttons that appeared over a shot on hover. The same actions are still in the right-click menu.
+- A bouncier pop when shots appear.
+- A shot that arrives during a drag is no longer treated as part of it.
+
+## 2.1
+
+- New shots pop up from the bottom edge.
+- The countdown is now the outline of the front shot, or of the shelf when it is open. It fills clockwise from the top center.
+- Removed the countdown ring and its close button. Swipe right to dismiss.
+- Swiping takes a shorter push, accepts a diagonal, and keeps going after the stack slides out from under the pointer.
+
+## 2.0
+
+- Rebuilt the stack with native Liquid Glass. Each shot keeps its own shape.
+- Two or more shots form a pile with a count. Click it to open the shelf, or drag it to take every shot.
+- Click a shot to see it in Quick Look. Hover for Copy, Open and Move to Trash.
+- Swipe right with two fingers to dismiss.
+- The countdown ring fills up, pauses while you hover or drag, and becomes a close button under the pointer.
+- A stack that is leaving on its own can be caught with the pointer.
+- Right-click for Copy, Open, Show in Finder and Move to Trash.
+- Recent Shots shows thumbnails. Shots moved or deleted elsewhere leave the stack.
+- Copy keeps the original PNG, and adds the file for apps that prefer one.
+- Quit now stays quit. Before, the app started again right away.
+- Requires macOS 27.
+
+## 1.0
+
+- First version.
