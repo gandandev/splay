@@ -876,6 +876,7 @@ final class StackController {
 
     private func showMenu(for items: [ShotItem], event: NSEvent, in view: NSView) {
         guard !items.isEmpty else { return }
+        TrashBin.Sound.warmUp()
         let isMany = items.count > 1
         let menu = NSMenu()
         menu.addItem(NSMenuItem.action(isMany ? "Copy All" : "Copy") { [weak self] in

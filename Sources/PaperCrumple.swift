@@ -114,6 +114,7 @@ struct TossScene {
 
     mutating func peek(bin place: CGPoint, floor: CGFloat) {
         guard papers.isEmpty else { return }
+        TrashBin.Sound.warmUp()
         let target: TrashBin
         if let existing = bin, existing.floor == floor,
            existing.isPeeking || abs(existing.base.x - place.x) <= 1
@@ -163,10 +164,13 @@ struct TossScene {
             paper.didPlayCrumple = true
             TrashBin.Sound.playCrumple(index: paper.index)
         }
+        for paper in papers where paper.shouldPlayLand && !paper.didPlayLand {
+            paper.didPlayLand = true
+            TrashBin.Sound.playLand()
+        }
         let landedNow = papers.count(where: \.hasLanded)
         if landedNow > landed {
             bin.catchPaper()
-            TrashBin.Sound.playLand()
         }
         bin.step(dt, isWaiting: landedNow < papers.count)
         if bin.isGone { self = TossScene() }
@@ -196,9 +200,11 @@ final class Paper {
     private let rest: SIMD2<Float>
     private let hop: Float
     private let gravity: Float
-    /// Seconds until it reaches the mouth, and until it hits the bottom.
+    /// Seconds until it reaches the mouth, until it hits the bottom, and when to fire the landing sound
+    /// ahead of the current audio output device's latency (e.g. AirPods Bluetooth delay).
     private let arrival: Float
     private let landing: Float
+    private let landSoundTime: Float
     /// How far behind the glass the bin stands. Far enough for the wad to fit through the mouth.
     private let distance: Float
 
@@ -244,6 +250,8 @@ final class Paper {
         gravity = (pace / flight) * (pace / flight)
         hop = (2 * gravity * peak).squareRoot()
         landing = Self.windup + (hop + (hop * hop + 2 * gravity * (self.origin.y - rest.y)).squareRoot()) / gravity
+        let audioLead = min(Float(TrashBin.Sound.outputLatency()), max(0, landing - 0.18))
+        landSoundTime = landing - audioLead
 
         let width = PaperSheet.target * max(self.size.x, self.size.y)
         distance = simd_clamp(Self.eye * width / Self.wad - Self.eye, 900, 1300)
@@ -262,7 +270,9 @@ final class Paper {
     fileprivate var progress: Float { sheet.progress }
     fileprivate var hasStarted: Bool { elapsed >= 0 }
     fileprivate var hasLanded: Bool { elapsed >= landing }
+    fileprivate var shouldPlayLand: Bool { elapsed >= landSoundTime }
     fileprivate var didPlayCrumple = false
+    fileprivate var didPlayLand = false
 
     /// Seconds since it left the hand. Eases in, so the flick is quick but not a jump.
     private var airtime: Float {

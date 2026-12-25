@@ -1,50 +1,227 @@
 import AppKit
-import AudioToolbox
+import AVFoundation
+import CoreAudio
 
 /// The Trash from the Dock. It comes up from below the screen when something is
 /// thrown away, catches it and goes back down.
 final class TrashBin {
     static let side: CGFloat = 74
 
-    /// Tactile paper crumple and bin-landing sounds, routed as macOS UI sound effects.
+    /// Tactile paper crumple and bin-landing sounds with CoreAudio latency compensation
+    /// and Bluetooth pre-warming so AirPods never clip or lag behind the animation.
     enum Sound {
         static var isMuted = false
 
-        private static let crumples: [SystemSoundID] = {
+        private static let engine = SoundEngine()
+
+        /// Wakes Bluetooth output (e.g. AirPods A2DP) silently while hovering Trash so clicks never clip.
+        static func warmUp() {
+            guard !isMuted else { return }
+            engine.warmUp()
+        }
+
+        static func playCrumple(index: Int = 0) {
+            guard !isMuted else { return }
+            engine.playCrumple(index: index)
+        }
+
+        static func playLand() {
+            guard !isMuted else { return }
+            engine.playLand()
+        }
+
+        /// Live output latency of the default audio device (e.g. ~0.17s on AirPods, ~0.01s on speakers).
+        static func outputLatency() -> TimeInterval {
+            var devID = AudioDeviceID(0)
+            var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+            var addr = AudioObjectPropertyAddress(
+                mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &addr, 0, nil, &size, &devID) == noErr else {
+                return 0
+            }
+
+            var rate: Float64 = 48_000
+            size = UInt32(MemoryLayout<Float64>.size)
+            addr.mSelector = kAudioDevicePropertyNominalSampleRate
+            AudioObjectGetPropertyData(devID, &addr, 0, nil, &size, &rate)
+            guard rate > 0 else { return 0 }
+
+            func frames(_ selector: AudioObjectPropertySelector) -> UInt32 {
+                var value: UInt32 = 0
+                var s = UInt32(MemoryLayout<UInt32>.size)
+                var a = AudioObjectPropertyAddress(
+                    mSelector: selector,
+                    mScope: kAudioDevicePropertyScopeOutput,
+                    mElement: kAudioObjectPropertyElementMain
+                )
+                return AudioObjectGetPropertyData(devID, &a, 0, nil, &s, &value) == noErr ? value : 0
+            }
+
+            var streamLatency: UInt32 = 0
+            var streamAddr = AudioObjectPropertyAddress(
+                mSelector: kAudioDevicePropertyStreams,
+                mScope: kAudioDevicePropertyScopeOutput,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            var streamSize: UInt32 = 0
+            if AudioObjectGetPropertyDataSize(devID, &streamAddr, 0, nil, &streamSize) == noErr, streamSize > 0 {
+                let count = Int(streamSize) / MemoryLayout<AudioStreamID>.size
+                var streams = [AudioStreamID](repeating: 0, count: count)
+                if AudioObjectGetPropertyData(devID, &streamAddr, 0, nil, &streamSize, &streams) == noErr,
+                   let first = streams.first
+                {
+                    var v: UInt32 = 0
+                    var vs = UInt32(MemoryLayout<UInt32>.size)
+                    var la = AudioObjectPropertyAddress(
+                        mSelector: kAudioStreamPropertyLatency,
+                        mScope: kAudioObjectPropertyScopeGlobal,
+                        mElement: kAudioObjectPropertyElementMain
+                    )
+                    if AudioObjectGetPropertyData(first, &la, 0, nil, &vs, &v) == noErr {
+                        streamLatency = v
+                    }
+                }
+            }
+
+            let totalFrames = frames(kAudioDevicePropertyLatency)
+                + streamLatency
+                + frames(kAudioDevicePropertySafetyOffset)
+                + frames(kAudioDevicePropertyBufferFrameSize)
+            return Double(totalFrames) / rate
+        }
+    }
+
+    private final class SoundEngine {
+        private let audioEngine = AVAudioEngine()
+        private let nodes: [AVAudioPlayerNode]
+        private var cursor = 0
+        private var isConfigured = false
+        private var idleStop: Task<Void, Never>?
+        private var configObserver: NSObjectProtocol?
+
+        private lazy var crumples: [AVAudioPCMBuffer] = {
             let bundled = ["crumple-1", "crumple-2", "crumple-3"].compactMap { loadBundled($0) }
             if !bundled.isEmpty { return bundled }
             let fallback = "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/dock/drag to trash.aif"
             return loadFile(fallback).map { [$0] } ?? []
         }()
 
-        private static let land: SystemSoundID = loadBundled("land") ?? 0
+        private lazy var land: AVAudioPCMBuffer? = loadBundled("land")
 
-        private static func loadBundled(_ name: String) -> SystemSoundID? {
+        init() {
+            nodes = (0..<6).map { _ in AVAudioPlayerNode() }
+            configObserver = NotificationCenter.default.addObserver(
+                forName: .AVAudioEngineConfigurationChange,
+                object: audioEngine,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.handleConfigChange()
+                }
+            }
+        }
+
+        private var isUIAudioEnabled: Bool {
+            let domain = UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)
+            return (domain?["com.apple.sound.uiaudio.enabled"] as? NSNumber)?.boolValue ?? true
+        }
+
+        private var alertVolume: Float {
+            let domain = UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)
+            let v = (domain?["com.apple.sound.beep.volume"] as? NSNumber)?.floatValue ?? 1.0
+            return min(1, max(0, v))
+        }
+
+        private func loadBundled(_ name: String) -> AVAudioPCMBuffer? {
             guard let url = Bundle.main.url(forResource: name, withExtension: "caf", subdirectory: "Sounds") else {
                 return nil
             }
             return loadURL(url)
         }
 
-        private static func loadFile(_ path: String) -> SystemSoundID? {
+        private func loadFile(_ path: String) -> AVAudioPCMBuffer? {
             guard FileManager.default.fileExists(atPath: path) else { return nil }
             return loadURL(URL(filePath: path))
         }
 
-        private static func loadURL(_ url: URL) -> SystemSoundID? {
-            var soundID: SystemSoundID = 0
-            guard AudioServicesCreateSystemSoundID(url as CFURL, &soundID) == kAudioServicesNoError else { return nil }
-            return soundID
+        private func loadURL(_ url: URL) -> AVAudioPCMBuffer? {
+            guard let file = try? AVAudioFile(forReading: url) else { return nil }
+            let frameCount = AVAudioFrameCount(file.length)
+            guard frameCount > 0,
+                  let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frameCount)
+            else { return nil }
+            do {
+                try file.read(into: buffer)
+                return buffer
+            } catch {
+                return nil
+            }
         }
 
-        static func playCrumple(index: Int = 0) {
-            guard !isMuted, !crumples.isEmpty else { return }
-            AudioServicesPlaySystemSound(crumples[abs(index) % crumples.count])
+        private func handleConfigChange() {
+            nodes.forEach { $0.stop() }
+            audioEngine.stop()
+            idleStop?.cancel()
+            idleStop = nil
         }
 
-        static func playLand() {
-            guard !isMuted, land != 0 else { return }
-            AudioServicesPlaySystemSound(land)
+        private func ensureReady(format: AVAudioFormat?) -> Bool {
+            guard isUIAudioEnabled else { return false }
+            if !isConfigured {
+                let nodeFormat = format ?? AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)
+                for node in nodes {
+                    audioEngine.attach(node)
+                    audioEngine.connect(node, to: audioEngine.mainMixerNode, format: nodeFormat)
+                }
+                isConfigured = true
+            }
+            audioEngine.mainMixerNode.outputVolume = alertVolume
+            if !audioEngine.isRunning {
+                audioEngine.prepare()
+                do {
+                    try audioEngine.start()
+                } catch {
+                    return false
+                }
+            }
+            scheduleIdleStop()
+            return true
+        }
+
+        private func scheduleIdleStop() {
+            idleStop?.cancel()
+            idleStop = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(3.0))
+                guard !Task.isCancelled else { return }
+                self?.nodes.forEach { $0.stop() }
+                self?.audioEngine.stop()
+            }
+        }
+
+        func warmUp() {
+            let format = crumples.first?.format ?? land?.format
+            _ = ensureReady(format: format)
+        }
+
+        func playCrumple(index: Int) {
+            guard !crumples.isEmpty else { return }
+            play(crumples[abs(index) % crumples.count])
+        }
+
+        func playLand() {
+            guard let land else { return }
+            play(land)
+        }
+
+        private func play(_ buffer: AVAudioPCMBuffer) {
+            guard ensureReady(format: buffer.format) else { return }
+            let node = nodes[cursor]
+            cursor = (cursor + 1) % nodes.count
+            node.scheduleBuffer(buffer, at: nil, options: .interrupts)
+            if !node.isPlaying { node.play() }
         }
     }
 
