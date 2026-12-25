@@ -70,6 +70,7 @@
   /* Buttons */
   button { font: inherit; color: inherit; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
   .btn {
+    position: relative;
     display: inline-flex; align-items: center; justify-content: center; gap: 7px;
     height: 40px; padding: 0 18px; border-radius: 999px;
     background: var(--fill); color: var(--ink);
@@ -87,8 +88,14 @@
     .btn:hover { background: var(--fill-hover); }
     .btn.primary:hover { background: var(--primary-hover); }
   }
-  :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
-  .btn:focus-visible, .toggle:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--focus); }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
+  .btn:focus-visible { outline: 0; }
+  svg.focus-ring {
+    position: absolute; inset: 0; width: 100%; height: 100%; fill: none; pointer-events: none; z-index: 2;
+    opacity: 0; transition: opacity .12s ease;
+  }
+  .btn:focus-visible > svg.focus-ring,
+  .panels:has(.panel:focus-visible) > svg.focus-ring { opacity: 1; }
 
   /* Centered state swap: native font kerning preserved, full scale + blur + fade. */
   .state-wrap { display: grid; place-items: center; }
@@ -123,7 +130,7 @@
   .toggle svg { width: 18px; height: 18px; }
   .toggle .play, .paused .toggle .pause { display: none; }
   .paused .toggle .play { display: block; }
-  .toggle:focus-visible { outline-color: #fff; }
+  .toggle:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3.5px rgb(0 0 0 / .28); }
   @media (hover: hover) {
     .demo:not(.paused):not(:hover) .toggle:not(:focus-visible) { opacity: 0; }
   }
@@ -167,10 +174,10 @@
   .tabs button:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--focus); }
 
   /* Panels share one grid cell, so switching tabs never moves the page. */
-  .panels { display: grid; margin-top: 12px; padding: 20px 22px; border-radius: 20px; background: var(--box); }
+  .panels { position: relative; display: grid; margin-top: 12px; padding: 20px 22px; border-radius: 20px; background: var(--box); }
   .panel { grid-area: 1 / 1; min-width: 0; scroll-margin-top: 140px; transition: opacity .2s; }
   .panel[inert] { opacity: 0; visibility: hidden; }
-  .panel:focus-visible { outline-offset: 8px; border-radius: 6px; }
+  .panel:focus-visible { outline: 0; }
   pre { font: inherit; }
   .prompt { font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
   .prompt span { display: block; }
@@ -179,7 +186,8 @@
   .note { margin-top: 16px; font-size: 15px; color: var(--muted); text-wrap: pretty; }
 
   footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; margin-top: 56px; font-size: 13px; color: var(--muted); }
-  footer a { color: inherit; text-decoration-color: var(--hairline); text-underline-offset: 3px; transition: color .15s; }
+  footer a { color: inherit; border-radius: 6px; text-decoration-color: var(--hairline); text-underline-offset: 3px; transition: color .15s; }
+  footer a:focus-visible { color: var(--ink); outline: 2px solid var(--focus); outline-offset: 4px; }
   @media (hover: hover) { footer a:hover { color: var(--ink); } }
 
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -317,22 +325,50 @@ killall SystemUIServer
 <div class="sr" role="status"></div>
 
 <script type="module">
-  import { APPLE_SMOOTHING, generateClipPath, observeResize } from './lisse.js';
+  import { APPLE_SMOOTHING, generateClipPath, generatePath, observeResize } from './lisse.js';
 
   const $ = (s) => document.querySelector(s);
 
-  // Lisse continuous corners on both cards and pills (buttons, segmented control, thumb).
-  const bindLisse = (selector, radius) => {
+  // Lisse continuous corners on both cards and pills, with matching clothoid focus rings.
+  const NS = 'http://www.w3.org/2000/svg';
+  const ensureFocusRing = (el, doubleRing) => {
+    let svg = el.querySelector(':scope > svg.focus-ring');
+    if (svg) return svg;
+    svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'focus-ring');
+    svg.setAttribute('aria-hidden', 'true');
+    if (doubleRing) {
+      const gap = document.createElementNS(NS, 'path');
+      gap.setAttribute('stroke', 'var(--bg)');
+      gap.setAttribute('stroke-width', '7');
+      svg.appendChild(gap);
+    }
+    const ring = document.createElementNS(NS, 'path');
+    ring.setAttribute('stroke', 'var(--focus)');
+    ring.setAttribute('stroke-width', '4');
+    svg.appendChild(ring);
+    el.appendChild(svg);
+    return svg;
+  };
+  const bindLisse = (selector, radius, focusRing = false) => {
     const opts = { radius, smoothing: APPLE_SMOOTHING };
     for (const el of document.querySelectorAll(selector)) {
+      const svg = focusRing ? ensureFocusRing(el, el.classList.contains('primary')) : null;
       observeResize(el, (size) => {
         if (!size || size.width <= 0 || size.height <= 0) return;
         el.style.clipPath = generateClipPath(size.width, size.height, opts);
+        if (svg) {
+          svg.setAttribute('viewBox', `0 0 ${size.width} ${size.height}`);
+          const d = generatePath(size.width, size.height, opts);
+          for (const p of svg.children) p.setAttribute('d', d);
+        }
       });
     }
   };
-  bindLisse('.demo-clip, .panels', 20);
-  bindLisse('.btn, .tabs, .tabs .thumb-bg, .toggle', 999);
+  bindLisse('.demo-clip', 20);
+  bindLisse('.panels', 20, true);
+  bindLisse('.btn', 999, true);
+  bindLisse('.tabs, .tabs .thumb-bg, .toggle', 999);
 
   // Install tabs. The hash keeps #manual shareable.
   const install = $('.install');
