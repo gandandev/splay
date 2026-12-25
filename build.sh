@@ -42,6 +42,10 @@ if [[ -d "${ROOT}/Assets/AppIcon.icon" ]] && command -v xcrun >/dev/null 2>&1; t
 elif [[ -f "${ROOT}/Assets/AppIcon.icns" ]]; then
   cp "${ROOT}/Assets/AppIcon.icns" "${CONTENTS}/Resources/AppIcon.icns"
 fi
+if [[ -d "${ROOT}/Assets/Sounds" ]]; then
+  mkdir -p "${CONTENTS}/Resources/Sounds"
+  cp "${ROOT}"/Assets/Sounds/*.caf "${CONTENTS}/Resources/Sounds/"
+fi
 
 cat > "${CONTENTS}/Info.plist" << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>

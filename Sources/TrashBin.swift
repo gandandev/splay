@@ -6,26 +6,45 @@ import AudioToolbox
 final class TrashBin {
     static let side: CGFloat = 74
 
-    /// The system's own sound for moving a file to the Trash.
+    /// Tactile paper crumple and bin-landing sounds, routed as macOS UI sound effects.
     enum Sound {
-        private static let id: SystemSoundID = {
-            let paths = [
-                "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/dock/drag to trash.aif",
-                "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/finder/move to trash.aif",
-            ]
-            for path in paths {
-                guard FileManager.default.fileExists(atPath: path) else { continue }
-                var soundID: SystemSoundID = 0
-                if AudioServicesCreateSystemSoundID(URL(filePath: path) as CFURL, &soundID) == kAudioServicesNoError {
-                    return soundID
-                }
-            }
-            return 0
+        static var isMuted = false
+
+        private static let crumples: [SystemSoundID] = {
+            let bundled = ["crumple-1", "crumple-2", "crumple-3"].compactMap { loadBundled($0) }
+            if !bundled.isEmpty { return bundled }
+            let fallback = "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/dock/drag to trash.aif"
+            return loadFile(fallback).map { [$0] } ?? []
         }()
 
-        static func play() {
-            guard id != 0 else { return }
-            AudioServicesPlaySystemSound(id)
+        private static let land: SystemSoundID = loadBundled("land") ?? 0
+
+        private static func loadBundled(_ name: String) -> SystemSoundID? {
+            guard let url = Bundle.main.url(forResource: name, withExtension: "caf", subdirectory: "Sounds") else {
+                return nil
+            }
+            return loadURL(url)
+        }
+
+        private static func loadFile(_ path: String) -> SystemSoundID? {
+            guard FileManager.default.fileExists(atPath: path) else { return nil }
+            return loadURL(URL(filePath: path))
+        }
+
+        private static func loadURL(_ url: URL) -> SystemSoundID? {
+            var soundID: SystemSoundID = 0
+            guard AudioServicesCreateSystemSoundID(url as CFURL, &soundID) == kAudioServicesNoError else { return nil }
+            return soundID
+        }
+
+        static func playCrumple(index: Int = 0) {
+            guard !isMuted, !crumples.isEmpty else { return }
+            AudioServicesPlaySystemSound(crumples[abs(index) % crumples.count])
+        }
+
+        static func playLand() {
+            guard !isMuted, land != 0 else { return }
+            AudioServicesPlaySystemSound(land)
         }
     }
 

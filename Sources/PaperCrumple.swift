@@ -145,17 +145,29 @@ struct TossScene {
             bin = target
         }
         target.show()
-        papers.append(Paper(
+        let paper = Paper(
             texture: texture, origin: origin, size: size, tilt: tilt, lift: lift, index: index, bin: target, seed: seed
-        ))
+        )
+        if paper.hasStarted {
+            paper.didPlayCrumple = true
+            TrashBin.Sound.playCrumple(index: index)
+        }
+        papers.append(paper)
     }
 
     mutating func step(_ dt: CGFloat) {
         guard let bin else { return }
         let landed = papers.count(where: \.hasLanded)
         Paper.step(papers, by: Float(dt))
+        for paper in papers where paper.hasStarted && !paper.didPlayCrumple {
+            paper.didPlayCrumple = true
+            TrashBin.Sound.playCrumple(index: paper.index)
+        }
         let landedNow = papers.count(where: \.hasLanded)
-        if landedNow > landed { bin.catchPaper() }
+        if landedNow > landed {
+            bin.catchPaper()
+            TrashBin.Sound.playLand()
+        }
         bin.step(dt, isWaiting: landedNow < papers.count)
         if bin.isGone { self = TossScene() }
     }
@@ -248,7 +260,9 @@ final class Paper {
 
     fileprivate var time: Float { max(0, elapsed) }
     fileprivate var progress: Float { sheet.progress }
+    fileprivate var hasStarted: Bool { elapsed >= 0 }
     fileprivate var hasLanded: Bool { elapsed >= landing }
+    fileprivate var didPlayCrumple = false
 
     /// Seconds since it left the hand. Eases in, so the flick is quick but not a jump.
     private var airtime: Float {

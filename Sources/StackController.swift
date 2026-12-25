@@ -868,7 +868,9 @@ final class StackController {
             }
         }
         guard !trashed.isEmpty else { return }
-        TrashBin.Sound.play()
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            TrashBin.Sound.playCrumple(index: 0)
+        }
         remove(trashed, style: .toss)
     }
 
