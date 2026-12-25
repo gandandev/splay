@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="Assets/logo.png" width="112" height="112" alt="Splay icon" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Assets/logo-dark.png" />
+    <img src="Assets/logo.png" width="112" height="112" alt="Splay icon" />
+  </picture>
 </p>
 
 <h1 align="center">Splay</h1>
@@ -56,7 +59,7 @@ cd splay
 Then turn off the built-in floating thumbnail so only Splay appears (use an absolute path for your screenshot folder so macOS saves there when `show-thumbnail` is off):
 
 ```bash
-SHOT_DIR="$HOME/Desktop" # or "$HOME/Downloads"
+SHOT_DIR="$HOME/Desktop"
 defaults write com.apple.screencapture location "$SHOT_DIR"
 defaults write com.apple.screencapture location-last "$SHOT_DIR"
 defaults write com.apple.screencapture location-screenshot "$SHOT_DIR"
@@ -65,7 +68,7 @@ defaults write com.apple.screencapture show-thumbnail -bool false
 killall SystemUIServer
 ```
 
-Click **Allow** once when macOS asks Splay for folder access.
+Change `SHOT_DIR` to `"$HOME/Downloads"` (or any folder) if you save screenshots elsewhere. Click **Allow** once when macOS asks Splay for folder access.
 
 ## Uninstall
 

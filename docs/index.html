@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splay</title>
+<meta name="description" content="A native macOS screenshot stack built on top of macOS's default screenshots.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141416" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Splay">
+<meta property="og:description" content="A native macOS screenshot stack built on top of macOS's default screenshots.">
+<meta property="og:image" content="https://splay.gandan.dev/logo.png">
+<meta name="twitter:card" content="summary">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="logo.png">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #fff;
+    --ink: #1d1d1f;
+    --muted: #63636a;
+    --fill: #f0f0f2;
+    --fill-hover: #e6e6e9;
+    --box: #f7f7f8;
+    --thumb: #fff;
+    --hairline: rgb(0 0 0 / .1);
+    --primary-hover: #38383b;
+    --focus: #0071e3;
+    --shadow: 0 1px 2px rgb(0 0 0 / .06), 0 18px 40px -12px rgb(0 0 0 / .22);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141416;
+      --ink: #f5f5f7;
+      --muted: #a1a1a8;
+      --fill: #29292c;
+      --fill-hover: #343438;
+      --box: #1c1c1f;
+      --thumb: #4a4a4f;
+      --hairline: rgb(255 255 255 / .13);
+      --primary-hover: #d5d5d9;
+      --focus: #4aa3ff;
+      --shadow: 0 18px 40px -12px rgb(0 0 0 / .6);
+    }
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  body, h1, h2, p, dl, dd, pre { margin: 0; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 400 16px/1.5 -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--ink); color: var(--bg); }
+  .page { max-width: 808px; margin: 0 auto; padding: 56px 24px 40px; }
+  svg { display: block; width: 16px; height: 16px; fill: currentColor; }
+
+  /* Header */
+  header { display: grid; grid-template-columns: 72px 1fr; column-gap: 20px; }
+  .icon { display: block; width: 78px; height: 78px; margin: -3px; }
+  h1 { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -.022em; }
+  .lede { margin-top: 6px; font-size: 17px; line-height: 1.45; letter-spacing: -.008em; color: var(--muted); text-wrap: pretty; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+
+  /* Buttons */
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    height: 40px; padding: 0 18px 0 15px; border-radius: 999px;
+    background: var(--fill); color: var(--ink);
+    font-size: 15px; font-weight: 500; letter-spacing: -.008em; text-decoration: none; white-space: nowrap;
+    transition: background-color .15s, scale .28s cubic-bezier(.3, 1.4, .5, 1);
+  }
+  .btn.primary { background: var(--ink); color: var(--bg); }
+  .btn:active, .toggle:active { scale: .96; transition-duration: .15s, .04s; }
+  @media (hover: hover) {
+    .btn:hover { background: var(--fill-hover); }
+    .btn.primary:hover { background: var(--primary-hover); }
+  }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+
+  /* Both states share one grid cell, so the button never changes width. */
+  .swap { display: grid; text-align: left; }
+  .swap > * { grid-area: 1 / 1; transition: opacity .2s, scale .3s cubic-bezier(.3, 1.5, .5, 1), filter .2s; }
+  .swap > .on, [data-state] .swap > .off { opacity: 0; filter: blur(3px); }
+  [data-state] .swap > .on { opacity: 1; filter: none; }
+  svg.on, [data-state] svg.off { scale: .3; }
+  [data-state] svg.on { scale: 1; }
+
+  /* Demo */
+  .demo {
+    position: relative; margin: 36px 0 0; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden;
+    background: #23243c; box-shadow: var(--shadow); cursor: pointer;
+  }
+  .demo video { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .demo::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--hairline); pointer-events: none; }
+  .toggle {
+    position: absolute; left: 14px; bottom: 14px; z-index: 1;
+    display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%;
+    color: #fff; background: rgb(40 40 50 / .42);
+    -webkit-backdrop-filter: blur(18px) saturate(1.7); backdrop-filter: blur(18px) saturate(1.7);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22);
+    transition: opacity .2s, scale .28s cubic-bezier(.3, 1.4, .5, 1);
+  }
+  .toggle svg { width: 18px; height: 18px; }
+  .toggle .play, .paused .toggle .pause { display: none; }
+  .paused .toggle .play { display: block; }
+  .toggle:focus-visible { outline-color: #fff; }
+  @media (hover: hover) {
+    .demo:not(.paused):not(:hover) .toggle:not(:focus-visible) { opacity: 0; }
+  }
+
+  /* Features */
+  .features { display: grid; grid-template-columns: max-content 1fr; gap: 12px 32px; margin-top: 56px; }
+  .features > div { display: contents; }
+  dt { font-weight: 600; letter-spacing: -.01em; }
+  dd { color: var(--muted); text-wrap: pretty; }
+
+  /* Install */
+  .install { margin-top: 64px; }
+  h2 { font-size: 22px; line-height: 1.2; font-weight: 650; letter-spacing: -.018em; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+  .tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 40px; padding: 3px; border-radius: 999px; background: var(--fill); }
+  .tabs::before {
+    content: ""; position: absolute; inset: 3px auto 3px 3px; width: calc(50% - 3px); border-radius: 999px;
+    background: var(--thumb); box-shadow: 0 1px 3px rgb(0 0 0 / .14);
+    transition: translate .32s cubic-bezier(.22, 1, .36, 1);
+  }
+  .install[data-tab="manual"] .tabs::before { translate: 100% 0; }
+  .tabs button { position: relative; padding: 0 16px; border-radius: 999px; background: none; font-size: 15px; font-weight: 500; letter-spacing: -.008em; color: var(--muted); white-space: nowrap; transition: color .15s; }
+  .tabs [aria-selected="true"] { color: var(--ink); }
+  .tabs button:focus-visible { outline-offset: 0; }
+
+  /* Panels share one grid cell, so switching tabs never moves the page. */
+  .panels { display: grid; margin-top: 12px; padding: 20px 22px; border-radius: 16px; background: var(--box); }
+  .panel { grid-area: 1 / 1; min-width: 0; scroll-margin-top: 140px; transition: opacity .2s; }
+  .panel[inert] { opacity: 0; visibility: hidden; }
+  .panel:focus-visible { outline-offset: 8px; border-radius: 6px; }
+  pre { font: inherit; }
+  .prompt { font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .prompt span { display: block; }
+  .prompt .step { margin-top: 8px; padding-left: 1.16em; text-indent: -1.16em; font-variant-numeric: tabular-nums; }
+  .commands { font: 13px/1.7 ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace; overflow-x: auto; }
+  .note { margin-top: 16px; font-size: 15px; color: var(--muted); text-wrap: pretty; }
+
+  footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; margin-top: 56px; font-size: 13px; color: var(--muted); }
+  footer a { color: inherit; text-decoration-color: var(--hairline); text-underline-offset: 3px; transition: color .15s; }
+  @media (hover: hover) { footer a:hover { color: var(--ink); } }
+
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* Continuous corners where the browser supports them. */
+  @supports (corner-shape: squircle) {
+    .demo, .demo::after, .panels { corner-shape: squircle; border-radius: 28px; }
+  }
+
+  @media (max-width: 600px) {
+    .page { padding: 32px 20px 32px; }
+    header { grid-template-columns: 1fr; row-gap: 14px; }
+    .demo { margin-top: 28px; }
+    .features { grid-template-columns: 1fr; gap: 16px; margin-top: 40px; }
+    .features > div { display: block; }
+    .install { margin-top: 48px; }
+    .panels { padding: 16px 18px; }
+    .btn, .tabs { height: 44px; }
+    .wide { display: none; }
+    .bar { gap: 10px; }
+    .tabs { flex: 1; }
+    .tabs button { padding: 0 6px; font-size: 14px; }
+    .bar .btn { width: 44px; padding: 0; justify-content: center; flex: none; }
+    .bar .btn .swap + .swap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .panel[inert] { display: none; }
+    footer { flex-direction: column; margin-top: 40px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <picture>
+      <source srcset="logo-dark.png" media="(prefers-color-scheme: dark)">
+      <img class="icon" src="logo.png" width="78" height="78" alt="">
+    </picture>
+    <div>
+      <h1>Splay</h1>
+      <p class="lede">A native macOS screenshot stack built on top of macOS's default screenshots. <br class="wide">AppKit, Liquid Glass, and Metal.</p>
+      <div class="actions">
+        <button class="btn primary" type="button" data-copy="agent">
+          <span class="swap" aria-hidden="true">
+            <svg class="off" viewBox="0 0 256 256"><path d="M216,28H88A12,12,0,0,0,76,40V76H40A12,12,0,0,0,28,88V216a12,12,0,0,0,12,12H168a12,12,0,0,0,12-12V180h36a12,12,0,0,0,12-12V40A12,12,0,0,0,216,28ZM156,204H52V100H156Zm48-48H180V88a12,12,0,0,0-12-12H100V52H204Z"/></svg>
+            <svg class="on" viewBox="0 0 256 256"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></svg>
+          </span>
+          <span class="swap"><span class="off">Copy install prompt</span><span class="on" aria-hidden="true">Copied</span></span>
+        </button>
+        <a class="btn" href="https://github.com/gandandev/splay">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+          GitHub
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <figure class="demo">
+      <video src="demo.mp4" poster="demo-poster.jpg" width="1360" height="1020" autoplay muted loop playsinline aria-label="Screenshots stacking in the corner of a Mac desktop, opening into a shelf, and being tossed into the Trash"></video>
+      <button class="toggle" type="button" aria-label="Pause video">
+        <svg class="pause" viewBox="0 0 256 256" aria-hidden="true"><path d="M216,48V208a16,16,0,0,1-16,16H160a16,16,0,0,1-16-16V48a16,16,0,0,1,16-16h40A16,16,0,0,1,216,48ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Z"/></svg>
+        <svg class="play" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z"/></svg>
+      </button>
+    </figure>
+
+    <dl class="features">
+      <div><dt>Stack, don't overwrite</dt><dd>New shots fan into a deck with a countdown ring.</dd></div>
+      <div><dt>Click to fan out</dt><dd>Open a Liquid Glass shelf, or click a shot for Quick Look.</dd></div>
+      <div><dt>Hover actions</dt><dd>Copy, Show in Finder, or 3D paper-toss to Trash.</dd></div>
+      <div><dt>Drag &amp; swipe</dt><dd>Drag into any app (auto-clears), or drag right to dismiss and keep.</dd></div>
+      <div><dt>Zero menu bar icons</dt><dd>Runs silently in the background (you already have too many).</dd></div>
+    </dl>
+
+    <section class="install" data-tab="agent" aria-labelledby="install-title">
+      <h2 id="install-title">Install</h2>
+      <div class="bar">
+        <div class="tabs" role="tablist" aria-labelledby="install-title">
+          <button type="button" role="tab" id="tab-agent" aria-controls="agent" aria-selected="true">Coding Agent</button>
+          <button type="button" role="tab" id="tab-manual" aria-controls="manual" aria-selected="false" tabindex="-1">Manual</button>
+        </div>
+        <button class="btn" type="button" data-copy="current">
+          <span class="swap" aria-hidden="true">
+            <svg class="off" viewBox="0 0 256 256"><path d="M216,28H88A12,12,0,0,0,76,40V76H40A12,12,0,0,0,28,88V216a12,12,0,0,0,12,12H168a12,12,0,0,0,12-12V180h36a12,12,0,0,0,12-12V40A12,12,0,0,0,216,28ZM156,204H52V100H156Zm48-48H180V88a12,12,0,0,0-12-12H100V52H204Z"/></svg>
+            <svg class="on" viewBox="0 0 256 256"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></svg>
+          </span>
+          <span class="swap"><span class="off">Copy</span><span class="on" aria-hidden="true">Copied</span></span>
+        </button>
+      </div>
+
+      <div class="panels">
+        <div class="panel" id="agent" role="tabpanel" aria-labelledby="tab-agent" tabindex="0">
+<pre class="prompt"><span>Install Splay from https://github.com/gandandev/splay on this Mac:
+</span><span class="step">1. Verify this Mac is running macOS 26+ with `xcrun swiftc` available.
+</span><span class="step">2. Clone https://github.com/gandandev/splay into a local folder (e.g. ~/Applications/splay-src or ~/splay) and run `./build.sh` to build, bundle the app icon, sign, install /Applications/Splay.app, and start its LaunchAgent.
+</span><span class="step">3. Read the current `com.apple.screencapture` save location (expanding any leading `~` to an absolute path, defaulting to `$HOME/Desktop` if unset), write that absolute path to `location`, `location-last`, `location-screenshot`, and `location-screenrecording`, set `show-thumbnail` to `false` so macOS does not show a duplicate floating thumbnail, and restart `SystemUIServer`.
+</span><span class="step">4. Confirm `Splay` is running and remind me to click Allow once if macOS asks for screenshot folder access.
+</span></pre>
+        </div>
+        <div class="panel" id="manual" role="tabpanel" aria-labelledby="tab-manual" tabindex="0" inert>
+<pre class="commands">git clone https://github.com/gandandev/splay.git
+cd splay
+./build.sh
+
+SHOT_DIR="$HOME/Desktop"
+defaults write com.apple.screencapture location "$SHOT_DIR"
+defaults write com.apple.screencapture location-last "$SHOT_DIR"
+defaults write com.apple.screencapture location-screenshot "$SHOT_DIR"
+defaults write com.apple.screencapture location-screenrecording "$SHOT_DIR"
+defaults write com.apple.screencapture show-thumbnail -bool false
+killall SystemUIServer
+</pre>
+          <p class="note">Needs the Xcode command line tools. Change SHOT_DIR if you save screenshots elsewhere, and click Allow when macOS asks for folder access.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>macOS 26+</span>
+    <span>Built with AppKit &amp; Metal</span>
+    <a href="https://github.com/gandandev/splay">Open source on GitHub</a>
+  </footer>
+</div>
+<div class="sr" role="status"></div>
+
+<script>
+  const $ = (s) => document.querySelector(s);
+
+  // Install tabs. The hash keeps #manual shareable.
+  const install = $('.install');
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  function showTab(name) {
+    install.dataset.tab = name;
+    for (const tab of tabs) {
+      const on = tab.getAttribute('aria-controls') === name;
+      tab.setAttribute('aria-selected', on);
+      tab.tabIndex = on ? 0 : -1;
+      document.getElementById(tab.getAttribute('aria-controls')).inert = !on;
+    }
+  }
+  function pickTab(tab) {
+    const name = tab.getAttribute('aria-controls');
+    showTab(name);
+    history.replaceState(null, '', name === 'manual' ? '#manual' : location.pathname + location.search);
+  }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => pickTab(tab));
+    tab.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      const next = tabs[1 - i];
+      pickTab(next);
+      next.focus();
+    });
+  });
+  const tabFromHash = () => showTab(location.hash === '#manual' ? 'manual' : 'agent');
+  addEventListener('hashchange', tabFromHash);
+  tabFromHash();
+
+  // Copy buttons. If the clipboard is blocked, select the text instead.
+  const status = $('[role=status]');
+  for (const button of document.querySelectorAll('[data-copy]')) {
+    let timer;
+    button.addEventListener('click', async () => {
+      const name = button.dataset.copy === 'current' ? install.dataset.tab : button.dataset.copy;
+      const source = document.querySelector(`#${name} pre`);
+      try {
+        await navigator.clipboard.writeText(source.textContent.trim());
+      } catch {
+        showTab(name);
+        getSelection().selectAllChildren(source);
+        source.scrollIntoView({ block: 'center' });
+        status.textContent = 'Text selected. Press Command C to copy.';
+        return;
+      }
+      button.dataset.state = 'copied';
+      status.textContent = 'Copied';
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        delete button.dataset.state;
+        status.textContent = '';
+      }, 1800);
+    });
+  }
+
+  // Demo: click anywhere on it to pause or play.
+  const demo = $('.demo');
+  const video = $('video');
+  const toggle = $('.toggle');
+  function syncDemo() {
+    demo.classList.toggle('paused', video.paused);
+    toggle.setAttribute('aria-label', video.paused ? 'Play video' : 'Pause video');
+  }
+  video.addEventListener('play', syncDemo);
+  video.addEventListener('pause', syncDemo);
+  demo.addEventListener('click', () => video.paused ? video.play() : video.pause());
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    video.autoplay = false;
+    video.pause();
+    syncDemo();
+  } else {
+    video.play().catch(syncDemo);
+  }
+</script>
+</body>
+</html>

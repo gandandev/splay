@@ -28,7 +28,18 @@ pkill -x "${APP_NAME}" 2>/dev/null || true
 rm -rf "${APP_BUNDLE}"
 mkdir -p "${MACOS}" "${CONTENTS}/Resources"
 cp "${ROOT}/build/${APP_NAME}" "${MACOS}/${APP_NAME}"
-if [[ -f "${ROOT}/Assets/AppIcon.icns" ]]; then
+if [[ -d "${ROOT}/Assets/AppIcon.icon" ]] && command -v xcrun >/dev/null 2>&1; then
+  ICON_TMP="$(mktemp -d)"
+  xcrun actool "${ROOT}/Assets/AppIcon.icon" \
+    --compile "${CONTENTS}/Resources" \
+    --platform macosx \
+    --target-device mac \
+    --minimum-deployment-target 26.0 \
+    --app-icon AppIcon \
+    --output-partial-info-plist "${ICON_TMP}/partial.plist" \
+    --errors --warnings --output-format human-readable-text
+  rm -rf "${ICON_TMP}"
+elif [[ -f "${ROOT}/Assets/AppIcon.icns" ]]; then
   cp "${ROOT}/Assets/AppIcon.icns" "${CONTENTS}/Resources/AppIcon.icns"
 fi
 
@@ -43,6 +54,8 @@ cat > "${CONTENTS}/Info.plist" << 'EOF'
   <string>Splay</string>
   <key>CFBundleIconFile</key>
   <string>AppIcon</string>
+  <key>CFBundleIconName</key>
+  <string>AppIcon</string>
   <key>CFBundleIdentifier</key>
   <string>com.supersquare.splay</string>
   <key>CFBundleInfoDictionaryVersion</key>
@@ -52,9 +65,9 @@ cat > "${CONTENTS}/Info.plist" << 'EOF'
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>2.9</string>
+  <string>2.10</string>
   <key>CFBundleVersion</key>
-  <string>11</string>
+  <string>12</string>
   <key>LSMinimumSystemVersion</key>
   <string>26.0</string>
   <key>LSUIElement</key>
