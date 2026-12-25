@@ -1,27 +1,25 @@
 {
-  "fill" : {
-    "solid" : "display-p3:0.34,0.34,0.86,1.0"
-  },
+  "fill" : { "solid" : "display-p3:0.98,0.98,0.99,1.0" },
   "groups" : [
     {
       "layers" : [
         {
           "fill-specializations" : [
-            { "value" : { "solid" : "display-p3:1.0,1.0,1.0,1.0" } },
-            { "appearance" : "dark", "value" : { "solid" : "display-p3:0.96,0.97,1.0,1.0" } }
+            { "value" : { "solid" : "display-p3:0.13,0.14,0.17,1.0" } },
+            { "appearance" : "dark", "value" : { "solid" : "display-p3:0.98,0.99,1.0,1.0" } }
           ],
           "glass" : true,
-          "image-name" : "ring-progress.svg",
+          "image-name" : "ring-progress.png",
           "name" : "Countdown Progress",
           "position" : { "scale" : 1, "translation-in-points" : [0, 0] }
         },
         {
           "fill-specializations" : [
-            { "value" : { "solid" : "display-p3:1.0,1.0,1.0,0.22" } },
-            { "appearance" : "dark", "value" : { "solid" : "display-p3:1.0,1.0,1.0,0.20" } }
+            { "value" : { "solid" : "display-p3:0.0,0.0,0.0,0.13" } },
+            { "appearance" : "dark", "value" : { "solid" : "display-p3:1.0,1.0,1.0,0.18" } }
           ],
           "glass" : true,
-          "image-name" : "ring-track.svg",
+          "image-name" : "ring-track.png",
           "name" : "Countdown Track",
           "position" : { "scale" : 1, "translation-in-points" : [0, 0] }
         }
@@ -29,14 +27,14 @@
       "name" : "Countdown Ring",
       "shadow" : { "kind" : "neutral", "opacity" : 0.34 },
       "specular" : true,
-      "translucency" : { "enabled" : true, "value" : 0.26 }
+      "translucency" : { "enabled" : true, "value" : 0.22 }
     },
     {
       "layers" : [
         {
           "glass" : true,
           "image-name" : "front-card.png",
-          "name" : "Front Card",
+          "name" : "Front Photo",
           "position" : { "scale" : 1, "translation-in-points" : [0, 0] }
         }
       ],
@@ -50,7 +48,7 @@
         {
           "glass" : false,
           "image-name" : "deck-back.png",
-          "name" : "Back Deck",
+          "name" : "Cascading 3D Stack",
           "position" : { "scale" : 1, "translation-in-points" : [0, 0] }
         }
       ],
