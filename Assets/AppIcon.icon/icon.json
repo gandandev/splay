@@ -1,6 +1,6 @@
 {
   "fill" : {
-    "solid" : "display-p3:0.93000,0.95000,0.98000,1.00000"
+    "solid" : "display-p3:0.96000,0.96500,0.97500,1.00000"
   },
   "groups" : [
     {
@@ -9,31 +9,45 @@
           "fill-specializations" : [
             {
               "value" : {
-                "solid" : "display-p3:1.00000,1.00000,1.00000,1.00000"
+                "solid" : "display-p3:0.46000,0.47000,0.49500,1.00000"
               }
             },
             {
               "appearance" : "dark",
               "value" : {
-                "solid" : "display-p3:1.00000,1.00000,1.00000,1.00000"
+                "solid" : "display-p3:0.62000,0.64000,0.68000,1.00000"
               }
             }
           ],
           "glass" : true,
           "image-name" : "viewfinder.svg",
-          "name" : "Viewfinder",
+          "name" : "Screenshot Brackets",
           "position" : {
             "scale" : 1,
             "translation-in-points" : [0, 0]
           }
-        },
+        }
+      ],
+      "name" : "Viewfinder",
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.30
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.22
+      }
+    },
+    {
+      "layers" : [
         {
           "fill-specializations" : [
             {
               "value" : {
                 "linear-gradient" : [
-                  "display-p3:0.99000,0.99500,1.00000,1.00000",
-                  "display-p3:0.87000,0.92500,0.99500,1.00000"
+                  "display-p3:0.99500,0.99800,1.00000,1.00000",
+                  "display-p3:0.89000,0.93500,0.99500,1.00000"
                 ]
               }
             },
@@ -41,8 +55,8 @@
               "appearance" : "dark",
               "value" : {
                 "linear-gradient" : [
-                  "display-p3:0.86000,0.91500,0.99500,1.00000",
-                  "display-p3:0.64000,0.74000,0.92000,1.00000"
+                  "display-p3:0.88000,0.92500,0.99500,1.00000",
+                  "display-p3:0.68000,0.77000,0.93000,1.00000"
                 ]
               }
             }
@@ -59,7 +73,7 @@
       "name" : "Front Card",
       "shadow" : {
         "kind" : "neutral",
-        "opacity" : 0.45
+        "opacity" : 0.44
       },
       "specular" : true,
       "translucency" : {
@@ -96,21 +110,7 @@
             "scale" : 1,
             "translation-in-points" : [0, 0]
           }
-        }
-      ],
-      "name" : "Middle Card",
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.40
-      },
-      "specular" : true,
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.30
-      }
-    },
-    {
-      "layers" : [
+        },
         {
           "fill-specializations" : [
             {
@@ -140,15 +140,15 @@
           }
         }
       ],
-      "name" : "Back Card",
+      "name" : "Fanned Cards",
       "shadow" : {
         "kind" : "neutral",
-        "opacity" : 0.35
+        "opacity" : 0.38
       },
       "specular" : true,
       "translucency" : {
         "enabled" : true,
-        "value" : 0.28
+        "value" : 0.30
       }
     },
     {
