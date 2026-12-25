@@ -6,44 +6,42 @@
     {
       "layers" : [
         {
-          "glass" : false,
-          "image-name-specializations" : [
-            { "value" : "symbols-light.png" },
-            { "appearance" : "dark", "value" : "symbols-dark.png" }
+          "fill-specializations" : [
+            { "value" : { "solid" : "display-p3:0.14,0.15,0.18,1.0" } },
+            { "appearance" : "dark", "value" : { "solid" : "display-p3:0.98,0.99,1.0,1.0" } }
           ],
-          "name" : "Action Symbols",
+          "glass" : true,
+          "image-name" : "ring-progress.svg",
+          "name" : "Countdown Progress",
           "position" : { "scale" : 1, "translation-in-points" : [0, 0] }
         },
         {
           "fill-specializations" : [
-            { "value" : { "solid" : "display-p3:0.96,0.97,0.99,1.0" } },
-            { "appearance" : "dark", "value" : { "solid" : "display-p3:0.32,0.34,0.38,1.0" } }
+            { "value" : { "solid" : "display-p3:0.0,0.0,0.0,0.12" } },
+            { "appearance" : "dark", "value" : { "solid" : "display-p3:1.0,1.0,1.0,0.16" } }
           ],
           "glass" : true,
-          "image-name" : "action-orbs.svg",
-          "name" : "Action Orbs",
+          "image-name" : "ring-track.svg",
+          "name" : "Countdown Track",
           "position" : { "scale" : 1, "translation-in-points" : [0, 0] }
         }
       ],
-      "name" : "Action Bar",
-      "shadow" : { "kind" : "neutral", "opacity" : 0.28 },
+      "name" : "Countdown Ring",
+      "shadow" : { "kind" : "neutral", "opacity" : 0.32 },
       "specular" : true,
-      "translucency" : { "enabled" : true, "value" : 0.42 }
+      "translucency" : { "enabled" : true, "value" : 0.22 }
     },
     {
       "layers" : [
         {
           "glass" : true,
-          "image-name-specializations" : [
-            { "value" : "front-light.png" },
-            { "appearance" : "dark", "value" : "front-dark.png" }
-          ],
-          "name" : "Front Shot",
+          "image-name" : "front-card.png",
+          "name" : "Front Photo",
           "position" : { "scale" : 1, "translation-in-points" : [0, 0] }
         }
       ],
       "name" : "Front Card",
-      "shadow" : { "kind" : "neutral", "opacity" : 0.35 },
+      "shadow" : { "kind" : "neutral", "opacity" : 0.40 },
       "specular" : true,
       "translucency" : { "enabled" : false, "value" : 0 }
     },
