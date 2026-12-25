@@ -66,6 +66,11 @@ final class PaperCrumpleView: NSView {
         isHidden = true
     }
 
+    func clearIfIdle() {
+        guard scene.papers.isEmpty else { return }
+        clear()
+    }
+
     func step(_ dt: CGFloat) {
         guard isActive else { return }
         scene.step(dt)
@@ -110,7 +115,9 @@ struct TossScene {
     mutating func peek(bin place: CGPoint, floor: CGFloat) {
         guard papers.isEmpty else { return }
         let target: TrashBin
-        if let existing = bin, existing.floor == floor {
+        if let existing = bin, existing.floor == floor,
+           existing.isPeeking || abs(existing.base.x - place.x) <= 1
+        {
             existing.base = place
             target = existing
         } else {

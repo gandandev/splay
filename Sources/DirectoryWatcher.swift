@@ -16,7 +16,13 @@ actor DirectoryWatcher {
         "png", "jpg", "jpeg", "webp", "heic", "tiff", "tif", "gif"
     ]
     static let videoExtensions: Set<String> = ["mov", "mp4"]
-    private static let namePrefixes = ["screenshot", "screen recording", "screen shot", "스크린샷", "화면 기록"]
+    private static let namePrefixes = [
+        "screenshot", "screen recording", "screen shot",
+        "스크린샷", "화면 기록",
+        "スクリーンショット", "画面収録",
+        "截屏", "螢幕截圖",
+        "bildschirmfoto", "capture d’écran", "capture d'écran", "captura de pantalla"
+    ]
 
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
@@ -89,14 +95,22 @@ actor DirectoryWatcher {
     /// Waits until the file stops growing.
     private func reportWhenWritten(_ url: URL, name: String, isVideo: Bool) async {
         var lastSize = -1
-        for _ in 0..<30 {
+        var stableTicks = 0
+        let requiredStableTicks = isVideo ? 2 : 1
+        let maxChecks = isVideo ? 80 : 30
+        for _ in 0..<maxChecks {
             try? await Task.sleep(for: .milliseconds(120))
             let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
             guard let size = (attributes?[.size] as? NSNumber)?.intValue else {
                 pendingFiles.remove(name)
                 return
             }
-            if size > 0, size == lastSize { break }
+            if size > 0, size == lastSize {
+                stableTicks += 1
+                if stableTicks >= requiredStableTicks { break }
+            } else {
+                stableTicks = 0
+            }
             lastSize = size
         }
         pendingFiles.remove(name)

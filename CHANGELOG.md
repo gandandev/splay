@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.9
+
+- Added a custom Liquid Glass app icon (`AppIcon.icns`) and README logo.
+- Lowered the minimum deployment target from macOS 27.0 to macOS 26.0+ and built for the host architecture automatically, with a safe SF Symbol fallback for Finder on macOS 26.
+- Fixed default screenshot folder detection: when macOS has no custom `com.apple.screencapture` location configured, Splay now watches `~/Desktop` (macOS's true default) instead of skipping it.
+- Fixed hover button tint and confirmation state getting stuck after removing a single shot from an expanded shelf, and prevented the peeking Trash bin from jumping sideways between columns.
+- Added a single-instance launch guard and reopened-app restore for the last dismissed stack (still with zero menu bar icon).
+- Improved screen recording write-completion checks and added localized screenshot filename fallbacks across additional languages.
+
 ## 2.8
 
 - Renamed the app from ShotStack to Splay.

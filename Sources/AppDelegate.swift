@@ -9,6 +9,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let dwellKey = "SplayDwellSeconds"
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let bundleID = Bundle.main.bundleIdentifier,
+           NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+            .contains(where: { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier })
+        {
+            NSApp.terminate(nil)
+            return
+        }
+
         stack.dwell = UserDefaults.standard.object(forKey: Self.dwellKey) as? Double ?? 15
 
         startWatchingDirectories()
@@ -16,6 +24,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self, selector: #selector(screenCapturePrefsChanged),
             name: Notification.Name("com.apple.screencapture.prefschanged"), object: nil
         )
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag, stack.canRestore {
+            stack.restoreLast()
+        }
+        return false
     }
 
     func applicationDidChangeScreenParameters(_ notification: Notification) {
@@ -63,10 +78,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
-        // Always keep ~/Downloads watched as fallback
-        appendIfValid(home.appendingPathComponent("Downloads", isDirectory: true))
+        // macOS defaults to ~/Desktop when no custom screencapture location is configured.
         if urls.isEmpty {
             appendIfValid(home.appendingPathComponent("Desktop", isDirectory: true))
+        }
+        if urls.isEmpty {
+            appendIfValid(home.appendingPathComponent("Downloads", isDirectory: true))
         }
         return urls
     }

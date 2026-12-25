@@ -225,14 +225,18 @@ final class CountLabel: NSView {
     }
 }
 
-/// Copy, show in Finder and trash as individual interactive Liquid Glass buttons above the shot.
+/// Copy, show in Finder and trash as individual Liquid Glass buttons above the shot.
 final class ActionBar: NSView, ScaleRendering {
     private static let buttonSize: CGFloat = 32
     private static let spacing: CGFloat = 6
     static let size = CGSize(width: buttonSize * 3 + spacing * 2, height: buttonSize)
 
+    private static var finderSymbolName: String {
+        NSImage(systemSymbolName: "finder", accessibilityDescription: nil) != nil ? "finder" : "folder"
+    }
+
     let copyButton = IconButton(symbol: "doc.on.doc", label: "Copy", pointSize: 13.5)
-    let finderButton = IconButton(symbol: "finder", label: "Show in Finder", pointSize: 13.5)
+    let finderButton = IconButton(symbol: ActionBar.finderSymbolName, label: "Show in Finder", pointSize: 13.5)
     let trashButton = IconButton(symbol: "trash", label: "Move to Trash", pointSize: 13.5, hoverTint: .systemRed)
 
     private let container = NSGlassEffectContainerView()
@@ -253,7 +257,6 @@ final class ActionBar: NSView, ScaleRendering {
             let glass = NSGlassEffectView()
             glass.wantsLayer = true
             glass.style = .regular
-            glass.effectIsInteractive = false
             glass.cornerRadius = Self.buttonSize / 2
             glass.contentView = button
             row.addSubview(glass)

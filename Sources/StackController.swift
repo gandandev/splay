@@ -224,6 +224,12 @@ final class StackController {
             dismiss(remembering: remembering, style: style)
             return
         }
+        let removingHovered = hoveredItem.map { ids.contains($0.id) } ?? false
+        if removingHovered {
+            setHovered(nil)
+            hover(nil)
+            actions.copyButton.endConfirmation()
+        }
         var tossIndex = 0
         for item in items where ids.contains(item.id) {
             if style == .toss {
@@ -428,7 +434,9 @@ final class StackController {
         bridgeWatch?.cancel()
         hoveredItem = nil
         actionsItem = nil
+        actions.copyButton.endConfirmation()
         actionsBody.snap(to: actionsBody.pose.with { $0.alpha = 0 })
+        paper.clearIfIdle()
         stopFollowingStrayScrolls()
         phase = .hidden
         frames.stop()

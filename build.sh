@@ -8,11 +8,12 @@ CONTENTS="${APP_BUNDLE}/Contents"
 MACOS="${CONTENTS}/MacOS"
 PLIST_PATH="$HOME/Library/LaunchAgents/com.supersquare.splay.plist"
 
-echo "Compiling ${APP_NAME}..."
+ARCH="$(uname -m)"
+echo "Compiling ${APP_NAME} (${ARCH}, macOS 26.0+)..."
 mkdir -p "${ROOT}/build"
 xcrun swiftc \
   -O \
-  -target arm64-apple-macosx27.0 \
+  -target "${ARCH}-apple-macosx26.0" \
   -swift-version 6 \
   -default-isolation MainActor \
   -warnings-as-errors \
@@ -25,8 +26,11 @@ UID_NUM=$(id -u)
 launchctl bootout "gui/${UID_NUM}/com.supersquare.splay" 2>/dev/null || true
 pkill -x "${APP_NAME}" 2>/dev/null || true
 rm -rf "${APP_BUNDLE}"
-mkdir -p "${MACOS}"
+mkdir -p "${MACOS}" "${CONTENTS}/Resources"
 cp "${ROOT}/build/${APP_NAME}" "${MACOS}/${APP_NAME}"
+if [[ -f "${ROOT}/Assets/AppIcon.icns" ]]; then
+  cp "${ROOT}/Assets/AppIcon.icns" "${CONTENTS}/Resources/AppIcon.icns"
+fi
 
 cat > "${CONTENTS}/Info.plist" << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -37,6 +41,8 @@ cat > "${CONTENTS}/Info.plist" << 'EOF'
   <string>en</string>
   <key>CFBundleExecutable</key>
   <string>Splay</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
   <key>CFBundleIdentifier</key>
   <string>com.supersquare.splay</string>
   <key>CFBundleInfoDictionaryVersion</key>
@@ -46,11 +52,11 @@ cat > "${CONTENTS}/Info.plist" << 'EOF'
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>2.8</string>
+  <string>2.9</string>
   <key>CFBundleVersion</key>
-  <string>10</string>
+  <string>11</string>
   <key>LSMinimumSystemVersion</key>
-  <string>27.0</string>
+  <string>26.0</string>
   <key>LSUIElement</key>
   <true/>
   <key>NSHighResolutionCapable</key>
