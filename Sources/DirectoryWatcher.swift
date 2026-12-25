@@ -7,7 +7,7 @@ actor DirectoryWatcher {
 
     private let directory: URL
     private let onNewShot: Handler
-    private let queue = DispatchSerialQueue(label: "com.gandan.splay.watcher", qos: .userInitiated)
+    private let queue = DispatchSerialQueue(label: "com.supersquare.splay.watcher", qos: .userInitiated)
     private var source: (any DispatchSourceFileSystemObject)?
     private var knownFiles: Set<String> = []
     private var pendingFiles: Set<String> = []

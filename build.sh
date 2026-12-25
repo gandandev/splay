@@ -6,7 +6,7 @@ APP_NAME="Splay"
 APP_BUNDLE="/Applications/${APP_NAME}.app"
 CONTENTS="${APP_BUNDLE}/Contents"
 MACOS="${CONTENTS}/MacOS"
-PLIST_PATH="$HOME/Library/LaunchAgents/com.gandan.splay.plist"
+PLIST_PATH="$HOME/Library/LaunchAgents/com.supersquare.splay.plist"
 
 echo "Compiling ${APP_NAME}..."
 mkdir -p "${ROOT}/build"
@@ -22,7 +22,7 @@ xcrun swiftc \
 
 echo "Packaging ${APP_BUNDLE}..."
 UID_NUM=$(id -u)
-launchctl bootout "gui/${UID_NUM}/com.gandan.splay" 2>/dev/null || true
+launchctl bootout "gui/${UID_NUM}/com.supersquare.splay" 2>/dev/null || true
 pkill -x "${APP_NAME}" 2>/dev/null || true
 rm -rf "${APP_BUNDLE}"
 mkdir -p "${MACOS}"
@@ -38,7 +38,7 @@ cat > "${CONTENTS}/Info.plist" << 'EOF'
   <key>CFBundleExecutable</key>
   <string>Splay</string>
   <key>CFBundleIdentifier</key>
-  <string>com.gandan.splay</string>
+  <string>com.supersquare.splay</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleName</key>
@@ -70,7 +70,7 @@ cat > "${PLIST_PATH}" << EOF
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>com.gandan.splay</string>
+  <string>com.supersquare.splay</string>
   <key>ProgramArguments</key>
   <array>
     <string>${MACOS}/${APP_NAME}</string>
@@ -90,7 +90,7 @@ EOF
 
 # bootout finishes in the background, so the old job may linger for a moment.
 for _ in {1..50}; do
-  launchctl print "gui/${UID_NUM}/com.gandan.splay" >/dev/null 2>&1 || break
+  launchctl print "gui/${UID_NUM}/com.supersquare.splay" >/dev/null 2>&1 || break
   sleep 0.1
 done
 launchctl bootstrap "gui/${UID_NUM}" "${PLIST_PATH}"
