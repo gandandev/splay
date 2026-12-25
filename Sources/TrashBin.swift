@@ -60,8 +60,9 @@ final class TrashBin {
                 object: audioEngine,
                 queue: nil
             ) { [weak self] _ in
-                self?.queue.async {
-                    self?.handleConfigChange()
+                guard let engine = self else { return }
+                engine.queue.async {
+                    engine.handleConfigChange()
                 }
             }
             queue.async { [weak self] in
