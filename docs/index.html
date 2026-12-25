@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Splay</title>
-<meta name="description" content="A native macOS screenshot stack built on top of macOS's default screenshots.">
+<meta name="description" content="Never miss the drag window or overwrite your last shot. A corner stack for macOS's built-in screenshots.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141416" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Splay">
-<meta property="og:description" content="A native macOS screenshot stack built on top of macOS's default screenshots.">
+<meta property="og:description" content="Never miss the drag window or overwrite your last shot. A corner stack for macOS's built-in screenshots.">
 <meta property="og:image" content="https://splay.gandan.dev/logo.png">
 <meta name="twitter:card" content="summary">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -57,11 +57,11 @@
     -webkit-font-smoothing: antialiased;
   }
   ::selection { background: var(--ink); color: var(--bg); }
-  .page { max-width: 808px; margin: 0 auto; padding: 56px 24px 40px; }
+  .page { max-width: 808px; margin: 0 auto; padding: 44px 24px 40px; }
   svg { display: block; width: 16px; height: 16px; fill: currentColor; }
 
   /* Header */
-  header { display: grid; grid-template-columns: 72px 1fr; column-gap: 20px; }
+  header { display: grid; grid-template-columns: 1fr; row-gap: 14px; }
   .icon { display: block; width: 78px; height: 78px; margin: -3px; }
   h1 { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -.022em; }
   .lede { margin-top: 6px; font-size: 17px; line-height: 1.45; letter-spacing: -.008em; color: var(--muted); text-wrap: pretty; }
@@ -86,7 +86,7 @@
 
   /* Icon swap (scale + blur + fade) paired with centered Scritto text morph. */
   .swap { display: grid; place-items: center; flex: none; }
-  .swap > * { grid-area: 1 / 1; transition: opacity .28s cubic-bezier(.22, 1, .36, 1), scale .36s cubic-bezier(.22, 1, .36, 1), filter .28s cubic-bezier(.22, 1, .36, 1); }
+  .swap > * { grid-area: 1 / 1; will-change: transform, opacity, filter; transition: opacity .28s cubic-bezier(.22, 1, .36, 1), scale .36s cubic-bezier(.22, 1, .36, 1), filter .28s cubic-bezier(.22, 1, .36, 1); }
   .swap > .on, [data-state] .swap > .off { opacity: 0; filter: blur(3px); scale: .45; }
   [data-state] .swap > .on { opacity: 1; filter: blur(0); scale: 1; }
   .btn .label { display: inline-block; text-align: center; }
@@ -160,7 +160,6 @@
 
   @media (max-width: 600px) {
     .page { padding: 32px 20px 32px; }
-    header { grid-template-columns: 1fr; row-gap: 14px; }
     .demo { margin-top: 28px; }
     .features { grid-template-columns: 1fr; gap: 16px; margin-top: 40px; }
     .features > div { display: block; }
@@ -190,7 +189,7 @@
     </picture>
     <div>
       <h1>Splay</h1>
-      <p class="lede">A native macOS screenshot stack built on top of macOS's default screenshots. <br class="wide">AppKit, Liquid Glass, and Metal.</p>
+      <p class="lede">Never miss the drag window or overwrite your last shot.</p>
       <div class="actions">
         <button class="btn primary" type="button" data-copy="agent">
           <span class="swap" aria-hidden="true">

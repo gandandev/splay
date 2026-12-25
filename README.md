@@ -8,8 +8,8 @@
 <h1 align="center">Splay</h1>
 
 <p align="center">
-  A native macOS screenshot stack built on top of macOS's default screenshots.<br/>
-  AppKit, Liquid Glass, and Metal. Zero menu bar icons.
+  Never miss the drag window or overwrite your last shot.<br/>
+  A corner stack for macOS's built-in screenshots. Zero menu bar icons.
 </p>
 
 <p align="center">
