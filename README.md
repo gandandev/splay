@@ -22,14 +22,13 @@
 
 ---
 
-Splay is not another screenshot app. Keep using macOS's built-in `⌘⇧3`, `⌘⇧4`, and `⌘⇧5` shortcuts as usual. Instead of replacing your previous floating thumbnail, Splay stacks new screenshots and screen recordings cleanly in the bottom-right corner.
+Keep using macOS's built-in `⌘⇧3`, `⌘⇧4`, and `⌘⇧5` shortcuts. Splay stacks screenshots and screen recordings in the bottom-right corner with a visible countdown.
 
-- **Stack instead of overwrite:** New shots pop in and fan behind the front card with a clockwise countdown outline.
-- **Click to fan out:** Click a pile to open a Liquid Glass shelf, or click a shot for Quick Look.
-- **Hover actions:** Hover any shot for Liquid Glass **Copy**, **Show in Finder**, and **Move to Trash** buttons.
-- **3D paper toss:** Hover Trash to peek the macOS Trash bin from the bottom edge; click to physically crumple the shot in Metal and toss it in.
-- **Drag & swipe:** Drag left or up to drop files straight into any app (clears on drop). Drag right or two-finger swipe right to arc-dismiss while keeping files saved.
-- **Invisible by default:** Runs silently in the background with no menu bar icon cluttering your menu bar. Reopening `Splay.app` restores the last dismissed stack.
+- **Stack, don't overwrite:** New shots fan behind the front card with a countdown ring.
+- **Click to fan out:** Open a Liquid Glass shelf, or click any shot for Quick Look.
+- **Hover actions:** Copy, Show in Finder, or crumple and toss into the Trash in 3D Metal.
+- **Drag & swipe:** Drag into any app (clears on drop), or drag/swipe right to dismiss and keep.
+- **Zero menu bar icons:** Runs silently in the background. Reopen `Splay.app` to bring back the last stack.
 
 ## Requirements
 
