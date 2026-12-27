@@ -37,14 +37,18 @@ final class StackPanel: NSPanel {
         root.addSubview(paper)
     }
 
-    /// The canvas extends away from its corner: up from the bottom of the screen, or down from the top.
+    /// The canvas extends away from its corner of the screen, across and up or down.
     /// It stays pinned to that corner, so resizing the window never moves the content.
     var corner = Corner.bottomRight {
         didSet {
             guard corner != oldValue else { return }
-            let isTop = corner == .topRight
-            canvas.setBoundsOrigin(CGPoint(x: -CanvasView.extent, y: isTop ? -CanvasView.extent : 0))
-            canvas.autoresizingMask = isTop ? [.minXMargin, .minYMargin] : [.minXMargin, .maxYMargin]
+            canvas.setBoundsOrigin(CGPoint(
+                x: corner.isLeft ? 0 : -CanvasView.extent, y: corner.isTop ? -CanvasView.extent : 0
+            ))
+            canvas.autoresizingMask = [
+                corner.isLeft ? .maxXMargin : .minXMargin, corner.isTop ? .minYMargin : .maxYMargin
+            ]
+            paper.isLeft = corner.isLeft
         }
     }
 
@@ -52,8 +56,10 @@ final class StackPanel: NSPanel {
     /// so nothing on it changes place on screen.
     func place(_ frame: CGRect, floor: CGFloat) {
         if self.frame != frame { setFrame(frame, display: false) }
-        let y = corner == .topRight ? floor - CanvasView.extent : floor
-        if canvas.frame.origin.y != y { canvas.setFrameOrigin(CGPoint(x: canvas.frame.origin.x, y: y)) }
+        let origin = CGPoint(
+            x: corner.isLeft ? 0 : frame.width - CanvasView.extent, y: corner.isTop ? floor - CanvasView.extent : floor
+        )
+        if canvas.frame.origin != origin { canvas.setFrameOrigin(origin) }
     }
 
     /// Scrolls skip hit testing. Otherwise a swipe would stall once the stack slides out from under the pointer.
@@ -69,8 +75,7 @@ final class StackPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// Holds the stack. Its origin is the corner of the usable screen the stack lives in:
-/// bottom right, above the Dock, or top right, below the menu bar.
+/// Holds the stack. Its origin is the corner of the usable screen the stack lives in, clear of the Dock and menu bar.
 final class CanvasView: NSView {
     static let extent: CGFloat = 1200
 

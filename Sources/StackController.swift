@@ -29,6 +29,8 @@ final class StackController {
     private var phase = Phase.hidden
     private var isExpanded = false
     private var hoveredButton: IconButton?
+    /// The pointer is on the grip, so the shelf leans in to show that it moves as one.
+    private var isGathered = false
     /// The shot the action buttons belong to. In a pile that is always the front one.
     private var hoveredItem: ShotItem?
     /// Outlives the hover while the buttons fade out, so the pointer can still catch them.
@@ -43,14 +45,15 @@ final class StackController {
     private var coverage = CGRect.zero
     private var layout = StackLayout(sizes: [], expanded: false, corner: .bottomRight)
 
-    /// Where the next stack opens. One that is already out stays where it is.
-    var preferredCorner = Corner.bottomRight
-    private var corner = Corner.bottomRight
+    private(set) var corner = Corner.bottomRight
+    /// Dismissing goes to the near side of the screen: 1 is right, -1 is left. `slide` counts in this direction.
+    private var outward: CGFloat { corner.isLeft ? -1 : 1 }
     /// The way in from the edge of the screen the stack sits at: up from the bottom, down from the top.
-    private var inward: CGFloat { corner == .topRight ? -1 : 1 }
+    private var inward: CGFloat { corner.isTop ? -1 : 1 }
 
     private let countdown = Countdown()
     let quickLook = QuickLook()
+    var settingsMenu: (() -> NSMenu)?
 
     /// What the current drag carries, fixed when it starts. Empty when nothing is dragged.
     private var draggedItems: [ShotItem] = []
@@ -80,12 +83,13 @@ final class StackController {
     private let outline = CountdownOutline()
     private let countLabel = CountLabel()
     private let grip = DragHandleView()
-    private let gripIcon = IconButton(symbol: "photo.stack", label: "Drag All", pointSize: 13)
+    private let pile = PileView()
+    private let settingsButton = IconButton(symbol: "gearshape", label: "Settings")
     private let collapseButton = IconButton(symbol: "chevron.down", label: "Collapse")
     private let actions = ActionBar()
-    private let trayBody, countBody, gripBody, collapseBody, actionsBody: Body
+    private let trayBody, countBody, gripBody, settingsBody, collapseBody, actionsBody: Body
 
-    private var chrome: [Body] { [trayBody, countBody, gripBody, collapseBody, actionsBody] }
+    private var chrome: [Body] { [trayBody, countBody, gripBody, settingsBody, collapseBody, actionsBody] }
     private var bodies: [Body] { chrome + departing + cards.values }
 
     var dwell: TimeInterval {
@@ -103,8 +107,8 @@ final class StackController {
         trayGlass.cornerRadius = Metrics.trayRadius
         trayGlass.autoresizingMask = [.width, .height]
         tray.addSubview(trayGlass)
-        gripIcon.autoresizingMask = [.width, .height]
-        grip.addSubview(gripIcon)
+        pile.autoresizingMask = [.width, .height]
+        grip.addSubview(pile)
 
         let countChip = GlassChip(countLabel)
         countChip.ignoresPointer = true
@@ -112,6 +116,7 @@ final class StackController {
         trayBody = Body(tray, at: layout.tray)
         countBody = Body(countChip, at: layout.count)
         gripBody = Body(grip, at: layout.grip)
+        settingsBody = Body(settingsButton, at: layout.settings)
         collapseBody = Body(collapseButton, at: layout.collapse)
         actionsBody = Body(actions, at: Pose(CGRect(origin: .zero, size: ActionBar.size), alpha: 0))
         chrome.forEach { canvas.addSubview($0.view) }
@@ -125,6 +130,7 @@ final class StackController {
         canvas.onScroll = { [weak self] in self?.scrolled($0) }
         countdown.onFinish = { [weak self] in self?.dismiss(catchable: true) }
 
+        settingsButton.onPress = { [weak self] in self?.showSettings() }
         collapseButton.onPress = { [weak self] in self?.setExpanded(false) }
         actions.copyButton.onPress = { [weak self] in
             guard let self, let item = self.hoveredItem else { return }
@@ -154,8 +160,15 @@ final class StackController {
                 self?.showMenu(for: self?.items ?? [], event: event, in: handle)
             }
         }
-        gripIcon.forwardsPointer = true
-        grip.toolTip = "Drag All"
+        grip.onPress = { [weak self] pressed in
+            guard let self else { return }
+            for card in self.cards.values { card.setPressed(pressed, anchor: self.layout.grip.center) }
+            self.animate()
+        }
+        grip.onClick = { [weak self] in self?.setExpanded(false) }
+        grip.setAccessibilityElement(true)
+        grip.setAccessibilityRole(.image)
+        grip.setAccessibilityLabel("Drag All")
 
         quickLook.onClose = { [weak self] in self?.release(.preview) }
         quickLook.sourceFrame = { [weak self] url in
@@ -190,7 +203,6 @@ final class StackController {
         recentItems = Array(([item] + recentItems).prefix(8))
 
         let isFirst = items.count == 1
-        if isFirst { settleCorner() }
         let layout = makeLayout(expanded: isExpanded)
         makeCard(item, at: layout.cards[0].with {
             guard !isFirst else { return }
@@ -207,15 +219,51 @@ final class StackController {
         restartCountdown()
     }
 
-    var canRestore: Bool {
-        if case .hidden = phase { return lastItems.contains(where: \.exists) }
-        return false
+    /// Shows the last stack again. False when there is none.
+    func bringBack() -> Bool {
+        switch phase {
+        case .shown, .leaving(catchable: false):
+            return true
+        case .leaving(catchable: true):
+            catchLeaving()
+            return true
+        case .hidden:
+            let shots = lastItems.filter(\.exists)
+            guard !shots.isEmpty else { return false }
+            open(shots)
+            return true
+        }
     }
 
-    func restoreLast() {
-        guard canRestore else { return }
-        items = lastItems.filter(\.exists)
-        settleCorner()
+    /// Brings the stack back, or sends it away when it is already there. False when there is none.
+    func toggle() -> Bool {
+        guard case .shown = phase else { return bringBack() }
+        dismiss()
+        return true
+    }
+
+    /// A stack that is out moves along right away.
+    func move(to newCorner: Corner) {
+        guard corner != newCorner else { return }
+        var moving: [ShotItem] = []
+        let wasExpanded = isExpanded
+        if case .shown = phase { moving = items }
+        if case .hidden = phase {} else { finishLeaving() }
+        // Paper still in the air is measured from the old corner.
+        paper.clear()
+
+        corner = newCorner
+        panel.corner = corner
+        for handle in [tray, grip] { handle.outward = outward }
+        collapseButton.setSymbol(corner.isTop ? "chevron.up" : "chevron.down")
+
+        guard !moving.isEmpty else { return }
+        open(moving)
+        setExpanded(wasExpanded)
+    }
+
+    private func open(_ shots: [ShotItem]) {
+        items = shots
         let layout = makeLayout(expanded: false)
         for (item, pose) in zip(items, layout.cards).reversed() { makeCard(item, at: pose) }
         enter()
@@ -259,6 +307,7 @@ final class StackController {
     @discardableResult
     private func makeCard(_ item: ShotItem, at pose: Pose) -> Body {
         let card = ShotCardView(item: item)
+        card.outward = outward
         card.onPress = { [weak self] in self?.cardPressed(item, $0) }
         card.onClick = { [weak self] in self?.cardClicked(item) }
         card.onSlide = { [weak self] in self?.follow($0, by: .mouse) }
@@ -334,12 +383,12 @@ final class StackController {
     /// How far below the canvas's origin the screen ends.
     private var screenFloor: CGFloat {
         guard let screen else { return 0 }
-        return (corner == .topRight ? screen.visibleFrame.maxY : screen.visibleFrame.minY) - screen.frame.minY
+        return (corner.isTop ? screen.visibleFrame.maxY : screen.visibleFrame.minY) - screen.frame.minY
     }
 
     /// The Trash always waits at the bottom of the screen, above the Dock.
     private var binBase: CGFloat {
-        corner == .topRight ? Metrics.edge - (screen?.visibleFrame.height ?? 0) : layout.bounds.minY
+        corner.isTop ? Metrics.edge - (screen?.visibleFrame.height ?? 0) : layout.bounds.minY
     }
 
     /// A collapsed deck acts as one object; on the shelf each shot is its own.
@@ -375,16 +424,6 @@ final class StackController {
         StackLayout(sizes: items.map(\.pixelSize), expanded: expanded, corner: corner)
     }
 
-    /// Only between stacks, so nothing jumps across the screen.
-    private func settleCorner() {
-        guard corner != preferredCorner else { return }
-        // Paper still in the air is measured from the old corner.
-        paper.clear()
-        corner = preferredCorner
-        panel.corner = corner
-        collapseButton.setSymbol(corner == .topRight ? "chevron.up" : "chevron.down")
-    }
-
     private func enter() {
         phase = .shown
         isExpanded = false
@@ -408,7 +447,9 @@ final class StackController {
         panel.orderFrontRegardless()
     }
 
-    private var exitDistance: CGFloat { -layout.bounds.minX + Metrics.bleed }
+    private var exitDistance: CGFloat {
+        (corner.isLeft ? layout.bounds.maxX : -layout.bounds.minX) + Metrics.bleed
+    }
 
     private func dismiss(
         catchable: Bool = false, velocity: CGFloat = 0, remembering: Bool = true, style: ExitStyle = .slide
@@ -512,7 +553,7 @@ final class StackController {
         let previous = layout.bounds
         layout = makeLayout(expanded: isExpanded)
         for (item, pose) in zip(items, layout.cards) {
-            cards[item.id]?.aim(at: dimmed(pose, for: item), damping: item === landed ? Entrance.damping : 1)
+            cards[item.id]?.aim(at: resting(pose, for: item), damping: item === landed ? Entrance.damping : 1)
         }
         aimChrome()
         followHoveredItem()
@@ -536,15 +577,21 @@ final class StackController {
     private var chromePoses: [(Body, Pose)] {
         [
             (trayBody, layout.tray), (countBody, layout.count), (gripBody, layout.grip),
-            (collapseBody, layout.collapse)
+            (settingsBody, layout.settings), (collapseBody, layout.collapse)
         ]
     }
 
     private func updateChromeContent() {
         countLabel.count = items.count
+        pile.show(items)
         countBody.view.appearance = items.first?.topAppearance
         outline.appearance = isExpanded ? nil : items.first?.overallAppearance
         syncOutline()
+    }
+
+    private func resting(_ pose: Pose, for item: ShotItem) -> Pose {
+        let pose = dimmed(pose, for: item)
+        return isGathered && isExpanded ? pose.with { $0.gather(toward: layout.grip.center) } : pose
     }
 
     /// What was picked up leaves a ghost behind. A pile leaves only one, so nothing shows through.
@@ -560,15 +607,19 @@ final class StackController {
         coverage = bounds
         let area = screen.visibleFrame
         let actionsRoom = Metrics.actionsGap + ActionBar.size.height + Metrics.bleed
-        let left = min(bounds.minX - Metrics.bleed, paper.isActive ? paper.reach.minX - Metrics.bleed / 2 : 0)
-        let width = min(-left, area.width)
-        if corner == .topRight {
+        let reach = paper.isActive ? paper.reach.insetBy(dx: -Metrics.bleed / 2, dy: 0) : .zero
+        let width = min(
+            corner.isLeft ? max(bounds.maxX + Metrics.bleed, reach.maxX) : -min(bounds.minX - Metrics.bleed, reach.minX),
+            area.width
+        )
+        let x = corner.isLeft ? area.minX : area.maxX - width
+        if corner.isTop {
             // Hangs from the menu bar, with room for the action buttons below the front shot.
             // Tossed paper may fly up behind the menu bar.
             let depth = paper.isActive ? paper.floor : min(actionsRoom - bounds.minY, area.height)
             let above = paper.isActive ? min(max(0, paper.reach.maxY), screen.frame.maxY - area.maxY) : 0
             panel.place(
-                CGRect(x: area.maxX - width, y: area.maxY - depth, width: width, height: depth + above), floor: depth
+                CGRect(x: x, y: area.maxY - depth, width: width, height: depth + above), floor: depth
             )
             return
         }
@@ -580,7 +631,7 @@ final class StackController {
         let height = min(top, area.height)
         let floor = paper.floor
         panel.place(
-            CGRect(x: area.maxX - width, y: area.minY - floor, width: width, height: height + floor), floor: floor
+            CGRect(x: x, y: area.minY - floor, width: width, height: height + floor), floor: floor
         )
     }
 
@@ -604,7 +655,7 @@ final class StackController {
         let front = layout.cards.first ?? layout.tray
         let arc = exitArc
         let stage = Stage(
-            offset: CGPoint(x: slide.value, y: inward * (pop.value - 1) * Entrance.rise - arc.drop),
+            offset: CGPoint(x: outward * slide.value, y: inward * (pop.value - 1) * Entrance.rise - arc.drop),
             scale: Entrance.scale + (1 - Entrance.scale) * pop.value,
             anchor: CGPoint(x: front.center.x, y: front.center.y - inward * front.size.height / 2),
             alpha: fade.value
@@ -612,7 +663,7 @@ final class StackController {
         for body in bodies { body.render(on: stage) }
         paper.render()
         let subject = isExpanded ? layout.tray : front
-        canvas.turn(by: -arc.turn, around: CGPoint(
+        canvas.turn(by: -outward * arc.turn, around: CGPoint(
             x: subject.center.x + stage.offset.x, y: subject.center.y + stage.offset.y
         ))
 
@@ -629,7 +680,7 @@ final class StackController {
         )
     }
 
-    /// Going right, the stack dips and leans like a card tossed off a table.
+    /// Going out, the stack dips and leans like a card tossed off a table.
     /// It depends only on how far the stack has moved, so every way of leaving looks the same.
     private var exitArc: (drop: CGFloat, turn: CGFloat) {
         guard slide.value > 0, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return (0, 0) }
@@ -680,7 +731,7 @@ final class StackController {
         if !wasInside, view != nil { pruneMissing() }
 
         guard holds.isDisjoint(with: [.drag, .slide]) else { return }
-        setHovered(view as? IconButton ?? (view === grip ? gripIcon : nil))
+        setHovered(view as? IconButton, onGrip: view === grip)
         hover(item)
         if view === grip { NSCursor.openHand.set() } else { NSCursor.arrow.set() }
 
@@ -755,7 +806,8 @@ final class StackController {
         actionsBody.aim(at: Pose(layout.actions(over: pose, expanded: isExpanded)))
     }
 
-    private func setHovered(_ button: IconButton?) {
+    private func setHovered(_ button: IconButton?, onGrip: Bool = false) {
+        setGathered(onGrip)
         guard hoveredButton !== button else { return }
         hoveredButton?.isHovered = false
         hoveredButton = button
@@ -774,6 +826,17 @@ final class StackController {
             paper.unpeek()
             if paper.isAnimating { animate() }
         }
+    }
+
+    private func setGathered(_ gathered: Bool) {
+        guard gathered != isGathered else { return }
+        isGathered = gathered
+        pile.setOpen(gathered)
+        guard case .shown = phase, isExpanded else { return }
+        for (item, pose) in zip(items, layout.cards) {
+            cards[item.id]?.aim(at: resting(pose, for: item), response: Gather.response, damping: Gather.damping)
+        }
+        animate()
     }
 
     private func cardPressed(_ item: ShotItem, _ pressed: Bool) {
@@ -801,7 +864,7 @@ final class StackController {
 
     private func scrolled(_ event: NSEvent) {
         guard case .shown = phase, let update = swipe.handle(event) else { return }
-        follow(update, by: .trackpad)
+        follow(update.toward(outward), by: .trackpad)
     }
 
     private func follow(_ update: SlideUpdate, by newHand: Hand) {
@@ -962,8 +1025,21 @@ final class StackController {
         menu.addItem(NSMenuItem.action(isMany ? "Move All to Trash" : "Move to Trash") { [weak self] in
             self?.trash(items)
         })
+        if let settings = settingsMenu?() {
+            menu.addItem(.separator())
+            let item = NSMenuItem(title: settings.title, action: nil, keyEquivalent: "")
+            item.submenu = settings
+            menu.addItem(item)
+        }
         hold(.menu)
         NSMenu.popUpContextMenu(menu, with: event, for: view)
+        release(.menu)
+    }
+
+    private func showSettings() {
+        guard let menu = settingsMenu?() else { return }
+        hold(.menu)
+        menu.popUp(positioning: nil, at: CGPoint(x: 0, y: -6), in: settingsButton)
         release(.menu)
     }
 
@@ -1016,7 +1092,27 @@ private enum ActionsPop {
     static let fadeIn: CGFloat = 0.13
 }
 
-/// How the stack leaves: a slight arc to the right.
+/// How the shelf leans toward its grip: enough to read as one object, too little to lose your place.
+private enum Gather {
+    static let scale: CGFloat = 0.95
+    static let pull: CGFloat = 0.07
+    static let reach: CGFloat = 12
+    static let response: CGFloat = 0.3
+    static let damping: CGFloat = 0.72
+}
+
+private extension Pose {
+    mutating func gather(toward point: CGPoint) {
+        let (dx, dy) = (point.x - center.x, point.y - center.y)
+        let distance = max(1, hypot(dx, dy))
+        let step = min(Gather.reach, distance * Gather.pull)
+        center.x += dx / distance * step
+        center.y += dy / distance * step
+        scale *= Gather.scale
+    }
+}
+
+/// How the stack leaves: a slight arc to the near side of the screen.
 private enum Exit {
     static let drop: CGFloat = 14
     /// About 4.5 degrees.

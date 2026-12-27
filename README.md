@@ -22,13 +22,13 @@
 
 ---
 
-Keep using macOS's built-in `⌘⇧3`, `⌘⇧4`, and `⌘⇧5` shortcuts. Splay stacks screenshots and screen recordings in the bottom-right corner (or [top-right](#settings)) with a visible countdown.
+Keep using macOS's built-in `⌘⇧3`, `⌘⇧4`, and `⌘⇧5` shortcuts. Splay stacks screenshots and screen recordings in a [corner](#settings) of your screen with a visible countdown.
 
 - **Stack, don't overwrite:** New shots fan behind the front card with a countdown ring.
 - **Click to fan out:** Open a Liquid Glass shelf, or click any shot for Quick Look.
 - **Hover actions:** Copy, Show in Finder, or crumple and toss into the Trash in 3D Metal.
-- **Drag & swipe:** Drag into any app (clears on drop), or drag/swipe right to dismiss and keep.
-- **Zero menu bar icons:** Runs silently in the background. Reopen `Splay.app` to bring back the last stack.
+- **Drag & swipe:** Drag into any app (clears on drop), or drag/swipe right to dismiss and keep. On the shelf, drag the small pile to take every shot.
+- **Zero menu bar icons:** Runs silently in the background, unless you turn on a [Dock or menu bar icon](#settings). Reopen `Splay.app` to bring back the last stack.
 - **Updates itself:** New versions install quietly from GitHub Releases while you are away from the Mac.
 
 ## Requirements
@@ -72,19 +72,11 @@ Change `SHOT_DIR` to `"$HOME/Downloads"` (or any folder) if you save screenshots
 
 ## Settings
 
-Splay creates `~/Documents/Splay/config.json` on launch. Click **Allow** if macOS asks for access to your Documents folder.
+Click the gear on the open shelf, or right-click any shot and choose **Settings**. With nothing on screen, open `Splay.app`.
 
-```json
-{
-  "position" : "bottom-right",
-  "showDockIcon" : false
-}
-```
-
-- `position`: `"bottom-right"`, or `"top-right"` to put the stack below the menu bar. Takes effect from the next stack.
-- `showDockIcon`: `true` to show Splay in the Dock while it runs.
-
-Open `Splay.app` again to apply changes.
+- **Position:** Any corner of the screen. On the left side, drag or swipe left to dismiss.
+- **Show in Dock:** Click the icon to bring back the last stack.
+- **Show in Menu Bar:** Click the icon to bring back the last stack or send it away. Right-click it for settings.
 
 ## Uninstall
 

@@ -4,9 +4,17 @@ import AppKit
 enum SlideUpdate {
     case moved(CGFloat)
     case ended(translation: CGFloat, velocity: CGFloat)
+
+    /// The same movement counted in `direction`: 1 is right, -1 is left.
+    func toward(_ direction: CGFloat) -> SlideUpdate {
+        switch self {
+        case .moved(let x): .moved(x * direction)
+        case .ended(let x, let velocity): .ended(translation: x * direction, velocity: velocity * direction)
+        }
+    }
 }
 
-/// How the stack answers the hand. Shared by the mouse and the trackpad.
+/// How the stack answers the hand. Shared by the mouse and the trackpad. Positive is out, off the near side of the screen.
 enum SlidePhysics {
     /// Letting go counts as a dismissal once the stack would coast this far.
     static let threshold: CGFloat = 68
@@ -14,11 +22,11 @@ enum SlidePhysics {
     private static let give: CGFloat = 44
 
     static func dismisses(from position: CGFloat, velocity: CGFloat) -> Bool {
-        // Pulling back left as you let go always means staying.
+        // Pulling back in as you let go always means staying.
         velocity > -50 && position + velocity * coast >= threshold
     }
 
-    /// Follows the hand to the right. To the left it starts out just as directly,
+    /// Follows the hand on the way out. On the way in it starts out just as directly,
     /// then gives less and less, so there is no edge to feel at zero.
     static func resisted(_ x: CGFloat) -> CGFloat {
         x < 0 ? give * x / (give - x) : x

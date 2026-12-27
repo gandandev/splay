@@ -6,6 +6,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var watchers: [DirectoryWatcher] = []
     private var watchedPaths: Set<String> = []
     private let updater = Updater()
+    private var statusItem: NSStatusItem?
+    /// Where the user was before they clicked Splay in the Dock.
+    private var previousApp: NSRunningApplication?
 
     private static let dwellKey = "SplayDwellSeconds"
 
@@ -23,7 +26,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         stack.dwell = UserDefaults.standard.object(forKey: Self.dwellKey) as? Double ?? 15
 
-        Task { await loadConfig() }
+        stack.settingsMenu = { [weak self] in self?.settingsMenu() ?? NSMenu() }
+        applySettings()
+        previousApp = NSWorkspace.shared.frontmostApplication
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(appActivated), name: NSWorkspace.didActivateApplicationNotification, object: nil
+        )
         let handoff = Handoff.take()
         if let handoff { stack.remember(handoff.lastStack) }
         startWatchingDirectories(knownFiles: handoff?.knownFiles ?? [:])
@@ -35,21 +43,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        // Opening the app again also picks up changes to the config.
-        Task {
-            await loadConfig()
-            if !flag, stack.canRestore { stack.restoreLast() }
+        // A menu would hold up whoever asked, so it opens after the answer. Not in a Task: new shots would wait for it.
+        RunLoop.main.perform { [weak self] in
+            MainActor.assumeIsolated { self?.bringBackStack() }
         }
         return false
     }
 
-    private func loadConfig() async {
-        let config = await Config.load()
-        stack.preferredCorner = config.position
-        showDockIcon(config.showDockIcon)
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? { settingsMenu() }
+
+    /// Brings back the last stack. With nothing to bring back, opens the settings instead of doing nothing.
+    private func bringBackStack() {
+        guard stack.bringBack() else {
+            settingsMenu().popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+            return
+        }
+        // The stack never needs focus, so it goes back to where the user was. Splay only gets it a moment after the click.
+        let app = previousApp
+        Task {
+            for _ in 0..<15 where !NSApp.isActive { try? await Task.sleep(for: .milliseconds(20)) }
+            guard NSApp.isActive, let app, !app.isTerminated else { return }
+            NSApp.yieldActivation(to: app)
+            app.activate()
+        }
     }
 
-    private func showDockIcon(_ isShown: Bool) {
+    @objc private func appActivated(_ notification: Notification) {
+        let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+        if app != .current { previousApp = app }
+    }
+
+    // MARK: - Settings
+
+    private func settingsMenu() -> NSMenu {
+        Settings.menu { [weak self] in self?.applySettings() }
+    }
+
+    private func applySettings() {
+        stack.move(to: Settings.corner)
+        showInDock(Settings.showsInDock)
+        showInMenuBar(Settings.showsInMenuBar)
+    }
+
+    private func showInDock(_ isShown: Bool) {
         let policy: NSApplication.ActivationPolicy = isShown ? .regular : .accessory
         guard NSApp.activationPolicy() != policy else { return }
         NSApp.setActivationPolicy(policy)
@@ -67,6 +103,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         menu.addItem(appItem)
         return menu
+    }
+
+    private func showInMenuBar(_ isShown: Bool) {
+        guard isShown != (statusItem != nil) else { return }
+        guard isShown else {
+            statusItem.map(NSStatusBar.system.removeStatusItem)
+            statusItem = nil
+            return
+        }
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.image = NSImage(systemSymbolName: "photo.stack", accessibilityDescription: "Splay")
+        item.button?.target = self
+        item.button?.action = #selector(statusItemClicked)
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        statusItem = item
+    }
+
+    /// A click brings the stack back, or sends it away again. A right-click opens the settings.
+    @objc private func statusItemClicked() {
+        let event = NSApp.currentEvent
+        let wantsMenu = event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
+        if !wantsMenu, stack.toggle() { return }
+        // Only an item that has a menu opens it in the right place, and one that keeps it never reports clicks.
+        statusItem?.menu = settingsMenu()
+        statusItem?.button?.performClick(nil)
+        statusItem?.menu = nil
     }
 
     func applicationDidChangeScreenParameters(_ notification: Notification) {

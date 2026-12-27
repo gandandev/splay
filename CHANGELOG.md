@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.12
+
+- Added settings: a gear on the open shelf, and **Settings** in the right-click menu of any shot. Opening Splay with nothing to bring back also shows them.
+- The stack can sit in any corner of the screen. A stack that is out moves there right away. On the left side it is dismissed to the left. The top right corner is by proledxdr.
+- Splay can show an icon in the Dock or the menu bar. Clicking it brings back the last stack. Both are off by default. The Dock icon is by proledxdr.
+- `build.sh` works with only the command line tools installed, without the full Xcode. By proledxdr.
+- The handle at the top left of the open shelf is now a small pile of the actual shots instead of an icon. Pointing at it opens the pile and pulls every shot slightly toward it, to show that dragging it takes them all.
+- Clicking that pile folds the shelf back into the corner.
+
 ## 2.11
 
 - Splay now keeps itself up to date. It downloads new versions from GitHub Releases in the background and restarts as the new one while nobody is using the Mac and nothing is on screen. The last stack and any shot taken during the restart carry over.

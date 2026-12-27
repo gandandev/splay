@@ -16,6 +16,9 @@ final class PaperCrumpleView: NSView {
     /// How far below the canvas's origin the window has to go, so the bin can come up from the edge of the screen.
     var floor: CGFloat { scene.floor }
 
+    /// Whether the canvas starts at the left edge of the view instead of the right.
+    var isLeft = false
+
     override init(frame: NSRect) {
         super.init(frame: frame)
         layer = metalLayer
@@ -86,7 +89,7 @@ final class PaperCrumpleView: NSView {
         if metalLayer.drawableSize != pixels { metalLayer.drawableSize = pixels }
 
         guard let drawable = metalLayer.nextDrawable(),
-              let commands = renderer.draw(scene, into: drawable.texture, size: bounds.size)
+              let commands = renderer.draw(scene, into: drawable.texture, size: bounds.size, isLeft: isLeft)
         else { return }
         commands.commit()
         commands.waitUntilScheduled()
@@ -446,14 +449,14 @@ final class PaperRenderer {
     /// Commands that draw everything into `target`. The caller commits them.
     ///
     /// Back to front: the inside of the bin, the paper in it, the front of the bin, the paper in the air.
-    func draw(_ scene: TossScene, into target: MTLTexture, size: CGSize) -> MTLCommandBuffer? {
+    func draw(_ scene: TossScene, into target: MTLTexture, size: CGSize, isLeft: Bool) -> MTLCommandBuffer? {
         prepareTargets(width: target.width, height: target.height)
         guard let bin = scene.bin, let commands = queue.makeCommandBuffer(), let color, let depth else { return nil }
 
         let view = SIMD2(Float(size.width), Float(size.height))
         let frame = bin.frame
         // From the canvas to the view, which starts at the bottom of the screen.
-        let shift = SIMD2(view.x, Float(scene.floor))
+        let shift = SIMD2(isLeft ? 0 : view.x, Float(scene.floor))
         let place = SIMD4(
             Float(frame.minX) + shift.x, Float(frame.minY) + shift.y, Float(frame.width), Float(frame.height)
         )

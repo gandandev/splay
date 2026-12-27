@@ -8,7 +8,7 @@ struct DragEntry {
 }
 
 /// Press, click, drag and right-click for anything that carries files.
-/// Dragging right slides the stack away. Dragging anywhere else takes the files along.
+/// Dragging to the near side of the screen slides the stack away. Dragging anywhere else takes the files along.
 class DragHandleView: NSView, NSDraggingSource {
     var onPress: ((Bool) -> Void)?
     var onClick: (() -> Void)?
@@ -17,6 +17,9 @@ class DragHandleView: NSView, NSDraggingSource {
     var onDragEnd: ((NSDragOperation) -> Void)?
     var dragEntries: (() -> [DragEntry])?
     var contextMenu: ((NSEvent) -> Void)?
+
+    /// The way to the near side of the screen: 1 is right, -1 is left. Slides are reported in this direction.
+    var outward: CGFloat = 1
 
     /// In screen coordinates, because the window can change size during a press.
     private var pressOrigin: CGPoint?
@@ -40,8 +43,8 @@ class DragHandleView: NSView, NSDraggingSource {
     override func mouseDragged(with event: NSEvent) {
         if let slideOrigin {
             // The stack lives by the screen edge, where the pointer stops but the hand keeps going.
-            if event.deltaX > 0, isAtRightEdge(event) { pushPastEdge += event.deltaX }
-            let x = screenPoint(of: event).x - slideOrigin + pushPastEdge
+            if event.deltaX * outward > 0, isAtOuterEdge(event) { pushPastEdge += event.deltaX }
+            let x = (screenPoint(of: event).x - slideOrigin + pushPastEdge) * outward
             slideSpeed.add(x, at: event.timestamp)
             onSlide?(.moved(x))
             return
@@ -53,7 +56,7 @@ class DragHandleView: NSView, NSDraggingSource {
         pressOrigin = nil
         onPress?(false)
 
-        if travel.dx > abs(travel.dy) * 1.15 {
+        if travel.dx * outward > abs(travel.dy) * 1.15 {
             // Counts from here, so the stack does not jump to catch up.
             slideOrigin = screenPoint(of: event).x
             pushPastEdge = 0
@@ -85,7 +88,7 @@ class DragHandleView: NSView, NSDraggingSource {
     override func mouseUp(with event: NSEvent) {
         if let slideOrigin {
             self.slideOrigin = nil
-            let x = screenPoint(of: event).x - slideOrigin + pushPastEdge
+            let x = (screenPoint(of: event).x - slideOrigin + pushPastEdge) * outward
             slideSpeed.add(x, at: event.timestamp)
             onSlide?(.ended(translation: x, velocity: slideSpeed.velocity))
             return
@@ -97,9 +100,9 @@ class DragHandleView: NSView, NSDraggingSource {
     }
 
     /// True only where the pointer can go no further, not where another display begins.
-    private func isAtRightEdge(_ event: NSEvent) -> Bool {
+    private func isAtOuterEdge(_ event: NSEvent) -> Bool {
         let point = screenPoint(of: event)
-        let beyond = CGPoint(x: point.x + 2, y: point.y)
+        let beyond = CGPoint(x: point.x + 2 * outward, y: point.y)
         return !NSScreen.screens.contains { NSMouseInRect(beyond, $0.frame, false) }
     }
 

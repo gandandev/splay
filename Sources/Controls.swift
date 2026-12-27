@@ -6,8 +6,6 @@ final class IconButton: NSView {
     var onHoverChange: ((Bool) -> Void)?
     var onConfirmChange: ((Bool) -> Void)?
     var onPressVisual: ((Bool) -> Void)?
-    /// Set when a parent handles the pointer and this is only the picture.
-    var forwardsPointer = false
     var isHovered = false {
         didSet {
             if isHovered != oldValue {
@@ -85,7 +83,7 @@ final class IconButton: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        forwardsPointer || super.hitTest(point) == nil ? nil : self
+        super.hitTest(point) == nil ? nil : self
     }
 
     override func mouseDown(with event: NSEvent) {
