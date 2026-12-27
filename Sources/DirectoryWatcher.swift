@@ -16,12 +16,12 @@ actor DirectoryWatcher {
         "png", "jpg", "jpeg", "webp", "heic", "tiff", "tif", "gif"
     ]
     static let videoExtensions: Set<String> = ["mov", "mp4"]
-    private static let namePrefixes = [
-        "screenshot", "screen recording", "screen shot",
-        "스크린샷", "화면 기록",
-        "スクリーンショット", "画面収録",
-        "截屏", "螢幕截圖",
-        "bildschirmfoto", "capture d’écran", "capture d'écran", "captura de pantalla"
+    /// Screen recordings do not carry `kMDItemIsScreenCapture`, so we match macOS's localized prefixes.
+    private static let recordingPrefixes = [
+        "screen recording", "화면 기록", "画面収録",
+        "屏幕录制", "螢幕錄影", "bildschirmaufnahme",
+        "enregistrement de l’écran", "enregistrement de l'écran",
+        "grabación de pantalla"
     ]
 
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
@@ -75,7 +75,12 @@ actor DirectoryWatcher {
             let url = directory.appending(path: name)
             let ext = url.pathExtension.lowercased()
             let isVideo = Self.videoExtensions.contains(ext)
-            guard isVideo || Self.imageExtensions.contains(ext), isScreenCapture(url), isRecent(url) else {
+            let isImage = !isVideo && Self.imageExtensions.contains(ext)
+            guard isVideo || isImage, isRecent(url), !isQuarantined(url) else {
+                knownFiles.insert(name)
+                continue
+            }
+            if isVideo, !isScreenCapture(url, isVideo: true) {
                 knownFiles.insert(name)
                 continue
             }
@@ -84,10 +89,28 @@ actor DirectoryWatcher {
         }
     }
 
-    private func isScreenCapture(_ url: URL) -> Bool {
+    private func isQuarantined(_ url: URL) -> Bool {
+        getxattr(url.path, "com.apple.quarantine", nil, 0, 0, 0) >= 0
+    }
+
+    private func isScreenCapture(_ url: URL, isVideo: Bool) -> Bool {
+        // Downloads and AirDrop files carry a quarantine attribute; local captures never do.
+        if isQuarantined(url) { return false }
         if getxattr(url.path, "com.apple.metadata:kMDItemIsScreenCapture", nil, 0, 0, 0) > 0 { return true }
+        guard isVideo else { return false }
+
         let name = url.lastPathComponent.lowercased()
-        return Self.namePrefixes.contains { name.hasPrefix($0) }
+        if Self.recordingPrefixes.contains(where: { name.hasPrefix($0) }) { return true }
+        if let custom = customCapturePrefix(), name.hasPrefix(custom) { return true }
+        return false
+    }
+
+    private func customCapturePrefix() -> String? {
+        guard let raw = UserDefaults(suiteName: "com.apple.screencapture")?.string(forKey: "name") else {
+            return nil
+        }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return trimmed.isEmpty ? nil : trimmed
     }
 
     /// Old screenshots moved into the folder are not new shots.
@@ -120,7 +143,8 @@ actor DirectoryWatcher {
         }
         pendingFiles.remove(name)
         knownFiles.insert(name)
-        guard source != nil, lastSize > 0 else { return }
+        // screencapture writes kMDItemIsScreenCapture right after renaming the file visible.
+        guard source != nil, lastSize > 0, isScreenCapture(url, isVideo: isVideo) else { return }
         await onNewShot(url, isVideo)
     }
 }

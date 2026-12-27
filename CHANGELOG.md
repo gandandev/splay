@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.13
+
+- Ignore downloaded and AirDropped files (such as `Screenshot ...` images or `Screen Recording ...` videos) when watching the screenshot folder. Images now require macOS's `kMDItemIsScreenCapture` metadata, checked once the file finishes writing, and quarantined files are skipped.
+- Added localized screen recording prefixes for additional languages and support for a custom `com.apple.screencapture` `name` prefix on recordings.
+
 ## 2.12
 
 - Added settings: a gear on the open shelf, and **Settings** in the right-click menu of any shot. Opening Splay with nothing to bring back also shows them.
