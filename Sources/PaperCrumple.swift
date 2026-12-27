@@ -13,7 +13,7 @@ final class PaperCrumpleView: NSView {
     var isAnimating: Bool { scene.isAnimating }
     /// Everything the toss may touch, on the canvas.
     var reach: CGRect { scene.reach }
-    /// How far below the canvas the window has to go, so the bin can come up from the edge of the screen.
+    /// How far below the canvas's origin the window has to go, so the bin can come up from the edge of the screen.
     var floor: CGFloat { scene.floor }
 
     override init(frame: NSRect) {
@@ -35,8 +35,8 @@ final class PaperCrumpleView: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    /// `origin` is the middle of the shot, measured from the bottom right corner of the canvas.
-    /// A bin that is already out is used again. Otherwise one comes up to `bin`, from `floor` below the canvas.
+    /// `origin` is the middle of the shot, measured from the canvas's origin.
+    /// A bin that is already out is used again. Otherwise one comes up to `bin`, from `floor` below the canvas's origin.
     @discardableResult
     func add(
         image: CGImage, origin: CGPoint, size: CGSize, tilt: CGFloat, lift: CGFloat, index: Int, bin: CGPoint,
@@ -334,7 +334,8 @@ final class Paper {
     fileprivate var reach: CGRect {
         let top = CGFloat(max(origin.y, mouth.y) + Self.rise + max(size.x, size.y) * 0.4)
         let half = CGFloat(simd_length(size) / 2)
-        return CGRect(x: CGFloat(origin.x) - half, y: 0, width: half * 2, height: top)
+        let bottom = min(0, CGFloat(rest.y))
+        return CGRect(x: CGFloat(origin.x) - half, y: bottom, width: half * 2, height: top - bottom)
     }
 }
 

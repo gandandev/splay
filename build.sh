@@ -37,7 +37,7 @@ echo "Packaging ${APP_NAME}.app..."
 rm -rf "${APP_BUNDLE}"
 mkdir -p "${MACOS}" "${CONTENTS}/Resources"
 lipo -create "${ARCHS[@]/#/${ROOT}/build/${APP_NAME}-}" -output "${MACOS}/${APP_NAME}"
-if [[ -d "${ROOT}/Assets/AppIcon.icon" ]] && command -v xcrun >/dev/null 2>&1; then
+if [[ -d "${ROOT}/Assets/AppIcon.icon" ]] && xcrun --find actool >/dev/null 2>&1; then
   ICON_TMP="$(mktemp -d)"
   xcrun actool "${ROOT}/Assets/AppIcon.icon" \
     --compile "${CONTENTS}/Resources" \
@@ -49,6 +49,7 @@ if [[ -d "${ROOT}/Assets/AppIcon.icon" ]] && command -v xcrun >/dev/null 2>&1; t
     --errors --warnings --output-format human-readable-text
   rm -rf "${ICON_TMP}"
 elif [[ -f "${ROOT}/Assets/AppIcon.icns" ]]; then
+  # actool only comes with the full Xcode, not with the command line tools.
   cp "${ROOT}/Assets/AppIcon.icns" "${CONTENTS}/Resources/AppIcon.icns"
 fi
 if [[ -d "${ROOT}/Assets/Sounds" ]]; then
@@ -123,6 +124,7 @@ rm -rf "${INSTALLED}"
 mv "${APP_BUNDLE}" "${INSTALLED}"
 
 echo "Installing LaunchAgent..."
+mkdir -p "$(dirname "${PLIST_PATH}")"
 cat > "${PLIST_PATH}" << EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

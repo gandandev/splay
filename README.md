@@ -22,7 +22,7 @@
 
 ---
 
-Keep using macOS's built-in `⌘⇧3`, `⌘⇧4`, and `⌘⇧5` shortcuts. Splay stacks screenshots and screen recordings in the bottom-right corner with a visible countdown.
+Keep using macOS's built-in `⌘⇧3`, `⌘⇧4`, and `⌘⇧5` shortcuts. Splay stacks screenshots and screen recordings in the bottom-right corner (or [top-right](#settings)) with a visible countdown.
 
 - **Stack, don't overwrite:** New shots fan behind the front card with a countdown ring.
 - **Click to fan out:** Open a Liquid Glass shelf, or click any shot for Quick Look.
@@ -69,6 +69,22 @@ killall SystemUIServer
 ```
 
 Change `SHOT_DIR` to `"$HOME/Downloads"` (or any folder) if you save screenshots elsewhere. Click **Allow** once when macOS asks Splay for folder access.
+
+## Settings
+
+Splay creates `~/Documents/Splay/config.json` on launch. Click **Allow** if macOS asks for access to your Documents folder.
+
+```json
+{
+  "position" : "bottom-right",
+  "showDockIcon" : false
+}
+```
+
+- `position`: `"bottom-right"`, or `"top-right"` to put the stack below the menu bar. Takes effect from the next stack.
+- `showDockIcon`: `true` to show Splay in the Dock while it runs.
+
+Open `Splay.app` again to apply changes.
 
 ## Uninstall
 

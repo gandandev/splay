@@ -41,7 +41,13 @@ final class StackController {
     private var screen: NSScreen?
     /// What the window was last sized for.
     private var coverage = CGRect.zero
-    private var layout = StackLayout(sizes: [], expanded: false)
+    private var layout = StackLayout(sizes: [], expanded: false, corner: .bottomRight)
+
+    /// Where the next stack opens. One that is already out stays where it is.
+    var preferredCorner = Corner.bottomRight
+    private var corner = Corner.bottomRight
+    /// The way in from the edge of the screen the stack sits at: up from the bottom, down from the top.
+    private var inward: CGFloat { corner == .topRight ? -1 : 1 }
 
     private let countdown = Countdown()
     let quickLook = QuickLook()
@@ -184,11 +190,12 @@ final class StackController {
         recentItems = Array(([item] + recentItems).prefix(8))
 
         let isFirst = items.count == 1
-        let layout = StackLayout(sizes: items.map(\.pixelSize), expanded: isExpanded)
+        if isFirst { settleCorner() }
+        let layout = makeLayout(expanded: isExpanded)
         makeCard(item, at: layout.cards[0].with {
             guard !isFirst else { return }
-            // Pops up from its own bottom edge, like the first one.
-            $0.center.y -= $0.size.height * (1 - Entrance.scale) / 2 + Entrance.rise
+            // Pops in from its own outer edge, like the first one.
+            $0.center.y -= inward * ($0.size.height * (1 - Entrance.scale) / 2 + Entrance.rise)
             $0.scale = Entrance.scale
             $0.alpha = 0
         })
@@ -208,7 +215,8 @@ final class StackController {
     func restoreLast() {
         guard canRestore else { return }
         items = lastItems.filter(\.exists)
-        let layout = StackLayout(sizes: items.map(\.pixelSize), expanded: false)
+        settleCorner()
+        let layout = makeLayout(expanded: false)
         for (item, pose) in zip(items, layout.cards).reversed() { makeCard(item, at: pose) }
         enter()
         restartCountdown()
@@ -311,11 +319,8 @@ final class StackController {
             tilt: pose.tilt,
             lift: pose.lift,
             index: index,
-            bin: CGPoint(
-                x: pose.center.x,
-                y: layout.bounds.minY
-            ),
-            floor: screen.map { $0.visibleFrame.minY - $0.frame.minY } ?? 0
+            bin: CGPoint(x: pose.center.x, y: binBase),
+            floor: screenFloor
         )
         if started {
             placePanel(covering: coverage)
@@ -324,6 +329,17 @@ final class StackController {
             body.fade(to: 0, response: 0.16)
             departing.append(body)
         }
+    }
+
+    /// How far below the canvas's origin the screen ends.
+    private var screenFloor: CGFloat {
+        guard let screen else { return 0 }
+        return (corner == .topRight ? screen.visibleFrame.maxY : screen.visibleFrame.minY) - screen.frame.minY
+    }
+
+    /// The Trash always waits at the bottom of the screen, above the Dock.
+    private var binBase: CGFloat {
+        corner == .topRight ? Metrics.edge - (screen?.visibleFrame.height ?? 0) : layout.bounds.minY
     }
 
     /// A collapsed deck acts as one object; on the shelf each shot is its own.
@@ -355,6 +371,20 @@ final class StackController {
 
     // MARK: - Showing and leaving
 
+    private func makeLayout(expanded: Bool) -> StackLayout {
+        StackLayout(sizes: items.map(\.pixelSize), expanded: expanded, corner: corner)
+    }
+
+    /// Only between stacks, so nothing jumps across the screen.
+    private func settleCorner() {
+        guard corner != preferredCorner else { return }
+        // Paper still in the air is measured from the old corner.
+        paper.clear()
+        corner = preferredCorner
+        panel.corner = corner
+        collapseButton.setSymbol(corner == .topRight ? "chevron.up" : "chevron.down")
+    }
+
     private func enter() {
         phase = .shown
         isExpanded = false
@@ -364,7 +394,7 @@ final class StackController {
         // Paper still in the air from the last stack carries on, unless this one opens on another display.
         if destination != screen { paper.clear() }
         screen = destination
-        layout = StackLayout(sizes: items.map(\.pixelSize), expanded: false)
+        layout = makeLayout(expanded: false)
         snapToLayout()
         panel.alphaValue = 1
         placePanel(covering: layout.bounds)
@@ -480,7 +510,7 @@ final class StackController {
 
     private func relayout(landingOn landed: ShotItem? = nil) {
         let previous = layout.bounds
-        layout = StackLayout(sizes: items.map(\.pixelSize), expanded: isExpanded)
+        layout = makeLayout(expanded: isExpanded)
         for (item, pose) in zip(items, layout.cards) {
             cards[item.id]?.aim(at: dimmed(pose, for: item), damping: item === landed ? Entrance.damping : 1)
         }
@@ -529,11 +559,22 @@ final class StackController {
         guard let screen else { return }
         coverage = bounds
         let area = screen.visibleFrame
+        let actionsRoom = Metrics.actionsGap + ActionBar.size.height + Metrics.bleed
         let left = min(bounds.minX - Metrics.bleed, paper.isActive ? paper.reach.minX - Metrics.bleed / 2 : 0)
         let width = min(-left, area.width)
+        if corner == .topRight {
+            // Hangs from the menu bar, with room for the action buttons below the front shot.
+            // Tossed paper may fly up behind the menu bar.
+            let depth = paper.isActive ? paper.floor : min(actionsRoom - bounds.minY, area.height)
+            let above = paper.isActive ? min(max(0, paper.reach.maxY), screen.frame.maxY - area.maxY) : 0
+            panel.place(
+                CGRect(x: area.maxX - width, y: area.maxY - depth, width: width, height: depth + above), floor: depth
+            )
+            return
+        }
         // Always leaves room for the action buttons above the front shot.
         let top = max(
-            bounds.maxY + Metrics.actionsGap + ActionBar.size.height + Metrics.bleed,
+            bounds.maxY + actionsRoom,
             paper.isActive ? paper.reach.maxY : 0
         )
         let height = min(top, area.height)
@@ -563,9 +604,9 @@ final class StackController {
         let front = layout.cards.first ?? layout.tray
         let arc = exitArc
         let stage = Stage(
-            offset: CGPoint(x: slide.value, y: (pop.value - 1) * Entrance.rise - arc.drop),
+            offset: CGPoint(x: slide.value, y: inward * (pop.value - 1) * Entrance.rise - arc.drop),
             scale: Entrance.scale + (1 - Entrance.scale) * pop.value,
-            anchor: CGPoint(x: front.center.x, y: front.center.y - front.size.height / 2),
+            anchor: CGPoint(x: front.center.x, y: front.center.y - inward * front.size.height / 2),
             alpha: fade.value
         )
         for body in bodies { body.render(on: stage) }
@@ -680,8 +721,10 @@ final class StackController {
             // Catching the buttons while they fade brings them back without a second pop.
             if actionsItem !== item || actionsBody.pose.alpha < 0.01 {
                 actions.copyButton.endConfirmation()
+                // Out of the shot, whichever side of it they are on.
+                let away: CGFloat = layout.actionsAreBelow(expanded: isExpanded) ? -1 : 1
                 actionsBody.snap(to: resting.with {
-                    $0.center.y -= $0.size.height * (1 - ActionsPop.scale) / 2 + ActionsPop.rise
+                    $0.center.y -= away * ($0.size.height * (1 - ActionsPop.scale) / 2 + ActionsPop.rise)
                     $0.scale = ActionsPop.scale
                     $0.alpha = 0
                 })
@@ -724,8 +767,7 @@ final class StackController {
            let item = hoveredItem ?? actionsItem,
            let pose = cardPose(of: item)
         {
-            let floor = screen.map { $0.visibleFrame.minY - $0.frame.minY } ?? 0
-            paper.peek(bin: CGPoint(x: pose.center.x, y: layout.bounds.minY), floor: floor)
+            paper.peek(bin: CGPoint(x: pose.center.x, y: binBase), floor: screenFloor)
             placePanel(covering: coverage)
             animate()
         } else {

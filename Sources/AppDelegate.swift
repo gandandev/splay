@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         stack.dwell = UserDefaults.standard.object(forKey: Self.dwellKey) as? Double ?? 15
 
+        Task { await loadConfig() }
         let handoff = Handoff.take()
         if let handoff { stack.remember(handoff.lastStack) }
         startWatchingDirectories(knownFiles: handoff?.knownFiles ?? [:])
@@ -34,10 +35,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag, stack.canRestore {
-            stack.restoreLast()
+        // Opening the app again also picks up changes to the config.
+        Task {
+            await loadConfig()
+            if !flag, stack.canRestore { stack.restoreLast() }
         }
         return false
+    }
+
+    private func loadConfig() async {
+        let config = await Config.load()
+        stack.preferredCorner = config.position
+        showDockIcon(config.showDockIcon)
+    }
+
+    private func showDockIcon(_ isShown: Bool) {
+        let policy: NSApplication.ActivationPolicy = isShown ? .regular : .accessory
+        guard NSApp.activationPolicy() != policy else { return }
+        NSApp.setActivationPolicy(policy)
+        // With a Dock icon the app also gets the menu bar, which needs at least a way to quit.
+        NSApp.mainMenu = isShown ? Self.makeMainMenu() : nil
+    }
+
+    private static func makeMainMenu() -> NSMenu {
+        let appMenu = NSMenu()
+        appMenu.addItem(
+            withTitle: "Quit Splay", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"
+        )
+        let appItem = NSMenuItem()
+        appItem.submenu = appMenu
+        let menu = NSMenu()
+        menu.addItem(appItem)
+        return menu
     }
 
     func applicationDidChangeScreenParameters(_ notification: Notification) {
