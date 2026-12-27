@@ -29,6 +29,7 @@ Keep using macOS's built-in `⌘⇧3`, `⌘⇧4`, and `⌘⇧5` shortcuts. Splay
 - **Hover actions:** Copy, Show in Finder, or crumple and toss into the Trash in 3D Metal.
 - **Drag & swipe:** Drag into any app (clears on drop), or drag/swipe right to dismiss and keep.
 - **Zero menu bar icons:** Runs silently in the background. Reopen `Splay.app` to bring back the last stack.
+- **Updates itself:** New versions install quietly from GitHub Releases while you are away from the Mac.
 
 ## Requirements
 

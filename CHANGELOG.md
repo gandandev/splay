@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.11
+
+- Splay now keeps itself up to date. It downloads new versions from GitHub Releases in the background and restarts as the new one while nobody is using the Mac and nothing is on screen. The last stack and any shot taken during the restart carry over.
+- Only builds signed with Splay's own certificate are installed. Anything else is thrown away and the current version stays.
+- Added `release.sh`, which publishes the version in `build.sh` as a universal build.
+
 ## 2.9
 
 - Added a custom Liquid Glass app icon (`AppIcon.icns`) and README logo.
