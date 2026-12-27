@@ -54,11 +54,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Brings back the last stack. With nothing to bring back, opens the settings instead of doing nothing.
     private func bringBackStack() {
-        guard stack.bringBack() else {
+        if !stack.bringBack() {
             settingsMenu().popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
-            return
         }
-        // The stack never needs focus, so it goes back to where the user was. Splay only gets it a moment after the click.
+        // Neither needs focus, so it goes back to where the user was. Splay only gets it a moment after the click.
         let app = previousApp
         Task {
             for _ in 0..<15 where !NSApp.isActive { try? await Task.sleep(for: .milliseconds(20)) }

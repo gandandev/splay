@@ -222,10 +222,11 @@ final class StackController {
     /// Shows the last stack again. False when there is none.
     func bringBack() -> Bool {
         switch phase {
-        case .shown, .leaving(catchable: false):
+        case .shown:
             return true
-        case .leaving(catchable: true):
-            catchLeaving()
+        case .leaving:
+            // Shots that were copied or thrown away are already gone from the stack. The rest turn around.
+            if !hideOutline { catchLeaving() }
             return true
         case .hidden:
             let shots = lastItems.filter(\.exists)
@@ -247,6 +248,7 @@ final class StackController {
         guard corner != newCorner else { return }
         var moving: [ShotItem] = []
         let wasExpanded = isExpanded
+        let isPreviewed = holds.contains(.preview)
         if case .shown = phase { moving = items }
         if case .hidden = phase {} else { finishLeaving() }
         // Paper still in the air is measured from the old corner.
@@ -258,15 +260,16 @@ final class StackController {
         collapseButton.setSymbol(corner.isTop ? "chevron.up" : "chevron.down")
 
         guard !moving.isEmpty else { return }
-        open(moving)
+        open(moving, on: screen)
+        if isPreviewed { hold(.preview) }
         setExpanded(wasExpanded)
     }
 
-    private func open(_ shots: [ShotItem]) {
+    private func open(_ shots: [ShotItem], on display: NSScreen? = nil) {
         items = shots
         let layout = makeLayout(expanded: false)
         for (item, pose) in zip(items, layout.cards).reversed() { makeCard(item, at: pose) }
-        enter()
+        enter(on: display)
         restartCountdown()
     }
 
@@ -424,12 +427,15 @@ final class StackController {
         StackLayout(sizes: items.map(\.pixelSize), expanded: expanded, corner: corner)
     }
 
-    private func enter() {
+    /// Opens on the display the pointer is on, unless told otherwise.
+    private func enter(on display: NSScreen? = nil) {
         phase = .shown
         isExpanded = false
         hideOutline = false
         outline.isHidden = countdown.isEndless
-        let destination = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
+        // Counts the very top row of the screen, where the pointer rests in the menu bar.
+        let pointed = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
+        let destination = display ?? pointed ?? NSScreen.main
         // Paper still in the air from the last stack carries on, unless this one opens on another display.
         if destination != screen { paper.clear() }
         screen = destination
