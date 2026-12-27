@@ -120,14 +120,25 @@ actor DirectoryWatcher {
         return Date.now.timeIntervalSince(modified) <= 30
     }
 
-    /// Waits until the file stops growing.
+    /// Waits until the file stops growing and (for images) macOS finishes writing its capture metadata.
     private func reportWhenWritten(_ url: URL, name: String, isVideo: Bool) async {
         var lastSize = -1
         var stableTicks = 0
         let requiredStableTicks = isVideo ? 2 : 1
-        let maxChecks = isVideo ? 80 : 30
+        // `mdwrite` sets `kMDItemIsScreenCapture` asynchronously over XPC after `screencapture`
+        // renames the file visible, which can take ~1s+ when the Mac is busy.
+        let maxChecks = isVideo ? 100 : 50
         for _ in 0..<maxChecks {
-            try? await Task.sleep(for: .milliseconds(120))
+            try? await Task.sleep(for: .milliseconds(100))
+            guard source != nil else {
+                pendingFiles.remove(name)
+                return
+            }
+            if isQuarantined(url) {
+                pendingFiles.remove(name)
+                knownFiles.insert(name)
+                return
+            }
             let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
             guard let size = (attributes?[.size] as? NSNumber)?.intValue else {
                 pendingFiles.remove(name)
@@ -135,15 +146,16 @@ actor DirectoryWatcher {
             }
             if size > 0, size == lastSize {
                 stableTicks += 1
-                if stableTicks >= requiredStableTicks { break }
             } else {
                 stableTicks = 0
             }
             lastSize = size
+            if stableTicks >= requiredStableTicks, isScreenCapture(url, isVideo: isVideo) {
+                break
+            }
         }
         pendingFiles.remove(name)
         knownFiles.insert(name)
-        // screencapture writes kMDItemIsScreenCapture right after renaming the file visible.
         guard source != nil, lastSize > 0, isScreenCapture(url, isVideo: isVideo) else { return }
         await onNewShot(url, isVideo)
     }

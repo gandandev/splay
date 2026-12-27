@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.14
+
+- Fixed screenshots being missed when macOS writes the `kMDItemIsScreenCapture` metadata slightly after the file finishes saving. The watcher now waits up to 5 seconds for that metadata while still skipping quarantined downloads and AirDrop files right away.
+
 ## 2.13
 
 - Ignore downloaded and AirDropped files (such as `Screenshot ...` images or `Screen Recording ...` videos) when watching the screenshot folder. Images now require macOS's `kMDItemIsScreenCapture` metadata, checked once the file finishes writing, and quarantined files are skipped.
