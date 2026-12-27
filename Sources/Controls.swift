@@ -76,7 +76,7 @@ final class IconButton: NSView {
         onConfirmChange?(false)
     }
 
-    private func setSymbol(_ name: String) {
+    func setSymbol(_ name: String) {
         guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil) else { return }
         symbol.setSymbolImage(image, contentTransition: .replace)
     }

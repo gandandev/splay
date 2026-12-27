@@ -21,7 +21,8 @@ enum Metrics {
 }
 
 /// Pure geometry: where everything goes for a given set of shots. Index 0 is the newest.
-/// The origin is the bottom right corner of the screen, so x is negative.
+/// The origin is the corner of the screen the stack lives in, so x is negative.
+/// At the top of the screen y is negative too.
 struct StackLayout {
     var cards: [Pose] = []
     var tray: Pose
@@ -30,9 +31,27 @@ struct StackLayout {
     var collapse: Pose
     /// Everything visible, without bleed.
     var bounds: CGRect
+    private var corner = Corner.bottomRight
 
-    init(sizes: [CGSize], expanded: Bool) {
-        self = expanded ? Self.shelf(sizes) : Self.deck(sizes)
+    init(sizes: [CGSize], expanded: Bool, corner: Corner) {
+        self = expanded ? Self.shelf(sizes, corner: corner) : Self.deck(sizes)
+        self.corner = corner
+        if corner == .topRight { shift(by: -Metrics.edge - bounds.maxY) }
+    }
+
+    private mutating func shift(by dy: CGFloat) {
+        for index in cards.indices { cards[index].center.y += dy }
+        tray.center.y += dy
+        count.center.y += dy
+        grip.center.y += dy
+        collapse.center.y += dy
+        bounds.origin.y += dy
+    }
+
+    /// Under the menu bar there is no room above a pile, so its buttons go below it.
+    /// The shelf has its top row for them.
+    func actionsAreBelow(expanded: Bool) -> Bool {
+        corner == .topRight && !expanded
     }
 
     private init(tray: Pose, count: Pose, grip: Pose, collapse: Pose, bounds: CGRect) {
@@ -43,11 +62,14 @@ struct StackLayout {
         self.bounds = bounds
     }
 
-    /// The action buttons, centered above a shot.
+    /// The action buttons, centered above a shot, or below it.
     func actions(over card: Pose, expanded: Bool) -> CGRect {
         let gap = expanded ? Metrics.shelfActionsGap : Metrics.actionsGap
+        let half = card.size.height / 2
         return CGRect(
-            x: card.center.x - ActionBar.size.width / 2, y: card.center.y + card.size.height / 2 + gap,
+            x: card.center.x - ActionBar.size.width / 2,
+            y: actionsAreBelow(expanded: expanded)
+                ? card.center.y - half - gap - ActionBar.size.height : card.center.y + half + gap,
             width: ActionBar.size.width, height: ActionBar.size.height
         )
     }
@@ -56,9 +78,13 @@ struct StackLayout {
     /// the whole gap, plus a little slack around the buttons.
     func actionsBridge(over card: Pose, expanded: Bool) -> CGRect {
         let buttons = actions(over: card, expanded: expanded).insetBy(dx: -6, dy: -6)
-        let top = card.center.y + card.size.height / 2
         let left = min(buttons.minX, card.center.x - card.size.width / 2)
         let right = max(buttons.maxX, card.center.x + card.size.width / 2)
+        if actionsAreBelow(expanded: expanded) {
+            let bottom = card.center.y - card.size.height / 2
+            return CGRect(x: left, y: buttons.minY, width: right - left, height: bottom - buttons.minY + 4)
+        }
+        let top = card.center.y + card.size.height / 2
         return CGRect(x: left, y: top - 4, width: right - left, height: buttons.maxY - top + 4)
     }
 
@@ -113,8 +139,9 @@ struct StackLayout {
     }
 
     /// Reads like a photo library: oldest at the top left, newest at the bottom right,
-    /// which is also where the deck sits.
-    private static func shelf(_ sizes: [CGSize]) -> StackLayout {
+    /// which is also where the deck sits. At the top of the screen the rows go the other way,
+    /// so the newest is at the top right.
+    private static func shelf(_ sizes: [CGSize], corner: Corner) -> StackLayout {
         let columns = sizes.count <= 3 ? 1 : sizes.count <= 8 ? 2 : 3
         let (gap, pad) = (Metrics.gap, Metrics.trayPadding)
         let shots = sizes.map(fit)
@@ -142,7 +169,8 @@ struct StackLayout {
         )
         layout.cards = shots.enumerated().map { index, size in
             let column = CGFloat(index % columns), row = index / columns
-            let below = rows[..<row].reduce(0) { $0 + $1 + gap }
+            let beneath = corner == .topRight ? rows[(row + 1)...] : rows[..<row]
+            let below = beneath.reduce(0) { $0 + $1 + gap }
             return Pose(
                 center: CGPoint(
                     x: tray.maxX - pad - Metrics.shot.width / 2 - column * (Metrics.shot.width + gap),

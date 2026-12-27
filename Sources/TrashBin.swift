@@ -291,7 +291,7 @@ final class TrashBin {
 
     /// The middle of the bin's base while it waits, on the canvas. It is squashed against this line.
     var base: CGPoint
-    /// How far below the canvas the screen ends.
+    /// How far below the canvas's origin the screen ends.
     let floor: CGFloat
 
     /// 0 is just below the edge of the screen, 1 is in place.
@@ -317,7 +317,9 @@ final class TrashBin {
         isLeaving = false
         idle = 0
         let hidden = floor + place(0, Icon.rimTop).y + 6
-        let peekHeight: CGFloat = floor > 20 ? 38 : 22
+        // The base waits just above the usable screen's edge. Whatever is left below that is the Dock.
+        let dock = floor + base.y - Metrics.edge
+        let peekHeight: CGFloat = dock > 20 ? 38 : 22
         let target = hidden > 0 ? min(1, (peekHeight + 6) / hidden) : 0.35
         rise.aim(at: target, response: 0.22, damping: 0.92)
     }
