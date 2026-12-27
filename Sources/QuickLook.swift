@@ -7,6 +7,8 @@ final class QuickLook: NSObject {
     /// Screen frame of a shot's card, if it is on screen.
     var sourceFrame: ((URL) -> CGRect?)?
 
+    var isOpen: Bool { QLPreviewPanel.sharedPreviewPanelExists() && QLPreviewPanel.shared().isVisible }
+
     private var items: [ShotItem] = []
     private var previousApp: NSRunningApplication?
 

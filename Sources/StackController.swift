@@ -6,6 +6,8 @@ final class StackController {
     private(set) var items: [ShotItem] = []
     private(set) var recentItems: [ShotItem] = []
     private var lastItems: [ShotItem] = []
+    /// Shots whose thumbnails are still loading.
+    private var incoming = 0
 
     /// Anything here keeps the countdown paused.
     private struct Holds: OptionSet {
@@ -160,9 +162,11 @@ final class StackController {
     // MARK: - Contents
 
     func add(url: URL, isVideo: Bool) {
+        incoming += 1
         Task {
-            guard let item = await ShotItem.load(url: url, isVideo: isVideo) else { return }
-            insert(item)
+            let item = await ShotItem.load(url: url, isVideo: isVideo)
+            incoming -= 1
+            if let item { insert(item) }
         }
     }
 
@@ -325,6 +329,28 @@ final class StackController {
     /// A collapsed deck acts as one object; on the shelf each shot is its own.
     private func scope(of item: ShotItem) -> [ShotItem] {
         isExpanded ? [item] : items
+    }
+
+    // MARK: - Restarting
+
+    /// Nothing is on screen or about to be, so a restart would go unnoticed.
+    var isIdle: Bool {
+        guard case .hidden = phase else { return false }
+        return incoming == 0 && !paper.isActive && !quickLook.isOpen
+    }
+
+    var lastShots: [Handoff.Shot] { lastItems.map { .init(url: $0.url, isVideo: $0.isVideo) } }
+
+    /// Brings back the stack that reopening Splay would have shown before a restart.
+    func remember(_ shots: [Handoff.Shot]) {
+        Task {
+            var loaded: [ShotItem] = []
+            for shot in shots {
+                if let item = await ShotItem.load(url: shot.url, isVideo: shot.isVideo) { loaded.append(item) }
+            }
+            // A stack that has come and gone since is the newer one.
+            if lastItems.isEmpty { lastItems = loaded }
+        }
     }
 
     // MARK: - Showing and leaving

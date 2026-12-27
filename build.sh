@@ -1,33 +1,42 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# ./build.sh            builds for this Mac, installs to /Applications and starts it
+# ./build.sh --release  only builds build/Splay.zip for every Mac, for release.sh
+RELEASE=false
+[[ "${1:-}" == "--release" ]] && RELEASE=true
+
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 APP_NAME="Splay"
-APP_BUNDLE="/Applications/${APP_NAME}.app"
+INSTALLED="/Applications/${APP_NAME}.app"
+APP_BUNDLE="${ROOT}/build/${APP_NAME}.app"
 CONTENTS="${APP_BUNDLE}/Contents"
 MACOS="${CONTENTS}/MacOS"
 PLIST_PATH="$HOME/Library/LaunchAgents/com.supersquare.splay.plist"
 
-ARCH="$(uname -m)"
-echo "Compiling ${APP_NAME} (${ARCH}, macOS 26.0+)..."
+ARCHS=("$(uname -m)")
+$RELEASE && ARCHS=(arm64 x86_64)
+echo "Compiling ${APP_NAME} (${ARCHS[*]}, macOS 26.0+)..."
 mkdir -p "${ROOT}/build"
-xcrun swiftc \
-  -O \
-  -target "${ARCH}-apple-macosx26.0" \
-  -swift-version 6 \
-  -default-isolation MainActor \
-  -warnings-as-errors \
-  -module-name "${APP_NAME}" \
-  "${ROOT}"/Sources/*.swift \
-  -o "${ROOT}/build/${APP_NAME}"
+JOBS=()
+for ARCH in "${ARCHS[@]}"; do
+  xcrun swiftc \
+    -O \
+    -target "${ARCH}-apple-macosx26.0" \
+    -swift-version 6 \
+    -default-isolation MainActor \
+    -warnings-as-errors \
+    -module-name "${APP_NAME}" \
+    "${ROOT}"/Sources/*.swift \
+    -o "${ROOT}/build/${APP_NAME}-${ARCH}" &
+  JOBS+=($!)
+done
+for JOB in "${JOBS[@]}"; do wait "$JOB"; done
 
-echo "Packaging ${APP_BUNDLE}..."
-UID_NUM=$(id -u)
-launchctl bootout "gui/${UID_NUM}/com.supersquare.splay" 2>/dev/null || true
-pkill -x "${APP_NAME}" 2>/dev/null || true
+echo "Packaging ${APP_NAME}.app..."
 rm -rf "${APP_BUNDLE}"
 mkdir -p "${MACOS}" "${CONTENTS}/Resources"
-cp "${ROOT}/build/${APP_NAME}" "${MACOS}/${APP_NAME}"
+lipo -create "${ARCHS[@]/#/${ROOT}/build/${APP_NAME}-}" -output "${MACOS}/${APP_NAME}"
 if [[ -d "${ROOT}/Assets/AppIcon.icon" ]] && command -v xcrun >/dev/null 2>&1; then
   ICON_TMP="$(mktemp -d)"
   xcrun actool "${ROOT}/Assets/AppIcon.icon" \
@@ -69,9 +78,9 @@ cat > "${CONTENTS}/Info.plist" << 'EOF'
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>2.10</string>
+  <string>2.11</string>
   <key>CFBundleVersion</key>
-  <string>12</string>
+  <string>13</string>
   <key>LSMinimumSystemVersion</key>
   <string>26.0</string>
   <key>LSUIElement</key>
@@ -83,8 +92,35 @@ cat > "${CONTENTS}/Info.plist" << 'EOF'
 EOF
 
 # A real identity keeps the Downloads permission across rebuilds; ad hoc signing would reset it.
-IDENTITY=$(security find-identity -v -p codesigning | awk '/Apple Development/ { print $2; exit }')
-codesign --force --sign "${IDENTITY:--}" "${APP_BUNDLE}"
+# Releases need Splay's own certificate, because the updater accepts nothing else. Its keychain exists only on the
+# maintainer's Mac and has to be backed up: without it, installed copies can never be updated again.
+SIGNING_KEYCHAIN="$HOME/Library/Application Support/Splay Signing/splay.keychain-db"
+if [[ -f "${SIGNING_KEYCHAIN}" ]]; then
+  security unlock-keychain -p splay "${SIGNING_KEYCHAIN}"
+  codesign --force --sign "Splay" --keychain "${SIGNING_KEYCHAIN}" "${APP_BUNDLE}"
+elif $RELEASE; then
+  echo "A release needs ${SIGNING_KEYCHAIN}."
+  exit 1
+else
+  IDENTITY=$(security find-identity -v -p codesigning | awk '/Apple Development/ { print $2; exit }')
+  codesign --force --sign "${IDENTITY:--}" "${APP_BUNDLE}"
+fi
+
+if $RELEASE; then
+  rm -f "${ROOT}/build/${APP_NAME}.zip"
+  ditto -c -k --norsrc --keepParent "${APP_BUNDLE}" "${ROOT}/build/${APP_NAME}.zip"
+  # A second copy lying around would show up in Spotlight.
+  rm -rf "${APP_BUNDLE}"
+  echo "Built build/${APP_NAME}.zip."
+  exit 0
+fi
+
+echo "Installing ${INSTALLED}..."
+UID_NUM=$(id -u)
+launchctl bootout "gui/${UID_NUM}/com.supersquare.splay" 2>/dev/null || true
+pkill -x "${APP_NAME}" 2>/dev/null || true
+rm -rf "${INSTALLED}"
+mv "${APP_BUNDLE}" "${INSTALLED}"
 
 echo "Installing LaunchAgent..."
 cat > "${PLIST_PATH}" << EOF
@@ -96,7 +132,7 @@ cat > "${PLIST_PATH}" << EOF
   <string>com.supersquare.splay</string>
   <key>ProgramArguments</key>
   <array>
-    <string>${MACOS}/${APP_NAME}</string>
+    <string>${INSTALLED}/Contents/MacOS/${APP_NAME}</string>
   </array>
   <key>RunAtLoad</key>
   <true/>

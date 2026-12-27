@@ -5,7 +5,7 @@ import Foundation
 actor DirectoryWatcher {
     typealias Handler = @MainActor (URL, _ isVideo: Bool) -> Void
 
-    private let directory: URL
+    nonisolated let directory: URL
     private let onNewShot: Handler
     private let queue = DispatchSerialQueue(label: "com.supersquare.splay.watcher", qos: .userInitiated)
     private var source: (any DispatchSourceFileSystemObject)?
@@ -31,9 +31,13 @@ actor DirectoryWatcher {
         self.onNewShot = onNewShot
     }
 
-    func start() {
+    /// Every file dealt with so far, or nil before the folder is being watched.
+    var reportedFiles: Set<String>? { source == nil ? nil : knownFiles }
+
+    /// With `knownFiles` from before a restart, anything that arrived in between is reported right away.
+    func start(knownFiles handedOver: Set<String>? = nil) {
         guard source == nil else { return }
-        knownFiles = Set(contents() ?? [])
+        knownFiles = handedOver ?? Set(contents() ?? [])
 
         let descriptor = open(directory.path, O_EVTONLY)
         guard descriptor >= 0 else { return }
@@ -46,6 +50,7 @@ actor DirectoryWatcher {
         source.setCancelHandler { close(descriptor) }
         source.activate()
         self.source = source
+        if handedOver != nil { scan() }
     }
 
     func stop() {
