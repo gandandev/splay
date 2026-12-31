@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.15
+
+- Added a **Stay on Screen** setting (5s, 10s, 15s, 30s, 1m, Until Dismissed, or a custom duration in seconds) in the shelf gear menu, shot right-click menu, menu bar menu, and Dock menu. Changes apply immediately to any stack on screen.
+- Clicking the menu bar icon now opens the menu directly with **Show Last Stack** / **Hide Stack**, all quick settings, **Settings…**, and **Quit Splay**.
+- Added a native **Splay Settings** window (with a visual corner picker, live duration slider and seconds input, and Dock / menu bar toggles). Clicking the Dock icon opens it directly, and opening `Splay.app` with no stack to restore or choosing **Custom…** / **Settings…** opens it as well.
+
 ## 2.14
 
 - Fixed screenshots being missed when macOS writes the `kMDItemIsScreenCapture` metadata slightly after the file finishes saving. The watcher now waits up to 5 seconds for that metadata while still skipping quarantined downloads and AirDrop files right away.

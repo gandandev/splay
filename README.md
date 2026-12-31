@@ -72,11 +72,12 @@ Change `SHOT_DIR` to `"$HOME/Downloads"` (or any folder) if you save screenshots
 
 ## Settings
 
-Click the gear on the open shelf, or right-click any shot and choose **Settings**. With nothing on screen, open `Splay.app`.
+Click the gear on the open shelf, right-click any shot and choose **Settings**, click the menu bar icon, or click the Dock icon to open the Settings window. With nothing on screen, opening `Splay.app` also opens Settings.
 
 - **Position:** Any corner of the screen. On the left side, drag or swipe left to dismiss.
-- **Show in Dock:** Click the icon to bring back the last stack.
-- **Show in Menu Bar:** Click the icon to bring back the last stack or send it away. Right-click it for settings.
+- **Stay on Screen:** Pick how long a stack stays visible (5s, 10s, 15s, 30s, 1m, **Until Dismissed**, or any custom duration in seconds).
+- **Show in Dock:** Click the icon to open Settings, or right-click it for quick settings and **Show Last Stack**.
+- **Show in Menu Bar:** Click the icon for **Show Last Stack** / **Hide Stack**, quick settings, **Settings…**, and **Quit Splay**.
 
 ## Uninstall
 

@@ -95,10 +95,24 @@ final class StackController {
     var dwell: TimeInterval {
         get { countdown.duration }
         set {
+            guard abs(countdown.duration - newValue) > 0.0001 else { return }
             countdown.pause()
             countdown.duration = newValue
-            outline.isHidden = countdown.isEndless
+            outline.isHidden = hideOutline || countdown.isEndless
             restartCountdown()
+        }
+    }
+
+    var isShowing: Bool {
+        if case .shown = phase { return true }
+        return false
+    }
+
+    var canBringBack: Bool {
+        switch phase {
+        case .shown: true
+        case .leaving: !hideOutline
+        case .hidden: lastItems.contains(where: \.exists)
         }
     }
 
